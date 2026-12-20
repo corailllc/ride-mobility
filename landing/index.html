@@ -43,7 +43,7 @@ html{scroll-padding-top:72px;scroll-behavior:smooth}
 </style>
 <header class="top"><div class="wrap">
 <a href="#accueil"><img src="assets/ride-logo-blanc.png" alt="RIDE — Ride with Pride"></a>
-<nav aria-label="Navigation principale"><a href="#modes">Les modes</a><a href="#bus">Le bus</a><a href="#stations">Stations</a><a href="#parcours">Comment ça marche</a><a href="#villes">Villes</a><a href="#app">L’app</a><a href="#contact">Contact</a></nav>
+<nav aria-label="Navigation principale"><a href="#modes">Les modes</a><a href="#bus">Le bus</a><a href="#stations">Stations</a><a href="#parcours">Comment ça marche</a><a href="#villes">Villes</a><a href="#app">L’app</a><a href="#ecosysteme">Écosystème</a><a href="#contact">Contact</a></nav>
 </div></header>
 
 <section class="hero" id="accueil"><div class="wrap">
@@ -313,19 +313,44 @@ html{scroll-padding-top:72px;scroll-behavior:smooth}
 .row{display:flex;justify-content:space-between;padding:3px 0}.row span{color:#5b665f}
 .qr{width:120px;height:120px;margin:6px auto}
 .tag{display:inline-block;background:#e5f2e6;color:#2f6b33;border-radius:99px;padding:2px 10px;font-weight:600;font-size:11.5px}
+.showcase{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center;margin-bottom:56px}
+@media(max-width:980px){.showcase{grid-template-columns:minmax(0,1fr)}.sh-app img{max-width:340px}.sh-pass img{max-width:320px}}
+.showcase figure{margin:0}.sh-app img,.sh-pass img{display:block;width:100%;height:auto;margin:0 auto}
+.sh-app img{border-radius:28px}
+.sh-pass img{border-radius:22px;box-shadow:0 22px 44px rgba(20,36,58,.22)}
+.sh-pass figcaption{margin-top:14px;font-size:14px;color:var(--soft)}.sh-pass figcaption b{display:block;color:var(--ink,#14243a);font-size:16px;margin-bottom:4px}
+.sh-mid{display:grid;gap:22px;justify-items:center}
+.sh-logo{width:62%;height:auto;border-radius:20px;background:#fff}
+.sh-list{list-style:none;margin:0;padding:0;display:grid;gap:12px;width:100%}
+.sh-list li{background:#fff;border:1px solid #e1e7e2;border-radius:14px;padding:12px 16px;font-size:14px;color:var(--soft)}
+.sh-list b{display:block;color:#14243a;font-size:15px}
+.sh-h3{font-size:22px;margin:0 0 22px}
 .app .note2{font-size:13px;color:var(--soft);margin:22px auto 0;text-align:center;max-width:none}
 </style>
 <section class="app" id="app"><div class="wrap">
 <div class="intro"><div>
 <p class="eyebrow k">L’app Ride</p>
-<h2>L’app client : chercher, choisir, payer</h2>
-<p>Un seul écran pour comparer bus, taxi, navette fluviale et tram, réserver et payer avec Corail Pay, le mobile money ou la carte. Le QR code de validation s’affiche dans le compte.</p>
+<h2>L’app passager : planifier, réserver, payer</h2>
+<p>Un portail unique pour tous les modes : train, bus, taxi, navette fluviale et scooter. L’app intègre l’identifiant numérique Go Pass, une carte virtuelle valable partout, et le portefeuille Corail Pay.</p>
 </div>
 <div class="stores">
 <a class="store" href="#contact"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l11 9-11 9z" fill="#8fd394"/></svg><span><small>Bientôt sur</small><b>Google Play</b></span></a>
 <a class="store" href="#contact"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="18" r="1.2" fill="#fff"/></svg><span><small>Bientôt sur</small><b>App Store</b></span></a>
 </div></div>
 
+<div class="showcase">
+<figure class="sh-app"><img src="assets/app-accueil.jpg" alt="Écran d’accueil de l’app Ride : recherche, carte des lignes, choix du mode" loading="lazy" width="500" height="905"></figure>
+<div class="sh-mid">
+<img class="sh-logo" src="assets/ride-logo-multimodal.jpg" alt="Logo Ride, Ride with pride : vélo, bus, taxi, navette et tram" loading="lazy" width="520" height="730">
+<ul class="sh-list">
+<li><b>Accueil</b>Recherche, carte des lignes en temps réel, destinations favorites</li>
+<li><b>Choix du mode</b>Bus, taxi, navette, train : prix et temps côte à côte</li>
+<li><b>Historique et compte</b>Trajets passés, reçus, abonnement et recharge</li>
+</ul>
+</div>
+<figure class="sh-pass"><img src="assets/go-pass.jpg" alt="Carte Ride Go Pass Kinshasa Brazzaville avec photo, nom et QR code" loading="lazy" width="660" height="961"><figcaption><b>Ride Go Pass</b>La carte virtuelle dans l’app, ou physique, avec photo et QR code. Valable sur tous les modes, à Brazzaville comme à Kinshasa.</figcaption></figure>
+</div>
+<h3 class="sh-h3">Le parcours en trois écrans</h3>
 <div class="phones">
 <figure><div class="ph"><div class="sc">
 <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
@@ -372,6 +397,62 @@ html{scroll-padding-top:72px;scroll-behavior:smooth}
 </div></div><figcaption>3 · Payer et valider<span>Corail Pay, mobile money, QR code</span></figcaption></figure>
 </div>
 <p class="note2">Maquettes de l’app client. Tarifs à fixer avec l’autorité organisatrice.</p>
+</div></section>
+
+<style>
+.eco .wrap{padding-block:80px}
+.eco h2{font-size:clamp(30px,4vw,44px);margin:0 0 12px}.eco .lead{color:var(--soft);max-width:62ch;margin:0 0 34px}
+.pil{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+@media(max-width:980px){.pil{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.pil{grid-template-columns:minmax(0,1fr)}}
+.pil article{background:#fff;border:1px solid #e1e7e2;border-radius:18px;padding:22px;border-top:5px solid var(--c)}
+.pil h3{font-size:17px;margin:0 0 8px}.pil p{margin:0;font-size:14px;color:var(--soft);line-height:1.55}
+.bil{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:40px;align-items:center;margin-top:64px}
+@media(max-width:900px){.bil{grid-template-columns:minmax(0,1fr)}}
+.bil img{display:block;width:100%;height:auto;border-radius:22px}
+.bil h3{font-size:clamp(24px,3vw,32px);margin:0 0 14px}
+.bil ul{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+.bil li{padding-left:18px;border-left:3px solid #3f9446;color:var(--soft);font-size:15px}.bil li b{color:#14243a}
+.f90{display:flex;gap:18px;align-items:center;background:#14243a;color:#fff;border-radius:18px;padding:18px 22px;margin-top:20px}
+.f90 strong{flex:none;font:700 44px/1 'Space Grotesk',sans-serif;color:#8fd394;white-space:nowrap}.f90 span{font-size:15px;color:#d8e2db}
+.adv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:64px;counter-reset:a}
+@media(max-width:980px){.adv{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.adv{grid-template-columns:minmax(0,1fr)}}
+.adv article{counter-increment:a;padding:20px;border-radius:18px;background:#eef4ef}
+.adv article::before{content:counter(a);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#3f9446;color:#fff;font-weight:700;margin-bottom:10px}
+.adv h4{margin:0 0 6px;font-size:16px}.adv p{margin:0;font-size:14px;color:var(--soft);line-height:1.55}
+.eco .h3b{font-size:clamp(24px,3vw,32px);margin:64px 0 0}.eco .h3b+.adv{margin-top:22px}@media(max-width:560px){.f90{flex-direction:column;align-items:flex-start;gap:8px}}
+</style>
+<section class="eco" id="ecosysteme"><div class="wrap">
+<p class="eyebrow k">Écosystème technologique</p>
+<h2>Quatre applications reliées entre elles</h2>
+<p class="lead">La plateforme repose sur quatre piliers qui partagent les mêmes données, pour que voyageurs, conducteurs, exploitants et État travaillent ensemble.</p>
+<div class="pil">
+<article style="--c:#3f9446"><h3>App passager</h3><p>Planifier, réserver et payer au même endroit, avec le Go Pass et le portefeuille Corail Pay.</p></article>
+<article style="--c:#2f7fc1"><h3>App conducteur</h3><p>Un outil professionnel aux standards internationaux : navigation optimisée, cartes de chaleur de la demande, gains suivis en temps réel.</p></article>
+<article style="--c:#d4a017"><h3>App propriétaire de flotte</h3><p>Pour les investisseurs privés et les transporteurs : suivi des véhicules et de la maintenance, performance des conducteurs.</p></article>
+<article style="--c:#14243a"><h3>Centre de contrôle de l’État</h3><p>Un tableau de bord souverain : flux de trafic et de voyageurs en temps réel, audit des recettes, politiques de transport fondées sur les données.</p></article>
+</div>
+<div class="bil">
+<img src="assets/flyer-multimodal.jpg" alt="Ride, système de transport multimodal électrique : bus, taxi et navette reliés par une seule carte" loading="lazy" width="885" height="975">
+<div>
+<p class="eyebrow k">Innovation majeure</p>
+<h3>Une billettique multimodale totale</h3>
+<ul>
+<li><b>Le train dans l’app.</b> Billets des trains urbains et nationaux achetés dans l’app et liés automatiquement aux correspondances.</li>
+<li><b>Tous les modes reliés.</b> Train, bus, taxi, navettes et scooters partagent le même titre de transport.</li>
+<li><b>Un seul support.</b> Le Go Pass, virtuel ou physique, se valide partout.</li>
+</ul>
+<div class="f90"><strong>90 min</strong><span>Un seul ticket donne droit à des correspondances gratuites et illimitées entre tous les modes pendant 90 minutes, par exemple train + bus + taxi.</span></div>
+</div>
+</div>
+<h3 class="h3b">Ce que le modèle PaaS apporte à l’État</h3>
+<div class="adv">
+<article><h4>Recettes sécurisées</h4><p>Avec Corail Pay, taxes, redevances et billetterie sont collectées à 100 % par voie numérique, sans fuite ni fraude.</p></article>
+<article><h4>Gouvernance par la donnée</h4><p>La carte des flux montre les zones de congestion et guide le déploiement des flottes.</p></article>
+<article><h4>Développement durable</h4><p>Gestion native des flottes 100 % électriques, pour placer le pays en tête de la transition énergétique en Afrique centrale.</p></article>
+<article><h4>Modernisation rapide</h4><p>Une solution clé en main : aucun développement logiciel lourd à financer par l’État.</p></article>
+</div>
 </div></section>
 
 <style>
