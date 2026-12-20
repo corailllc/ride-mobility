@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ride Mobility</title>
+<meta name="claude:search" content="Landing page de Ride Mobility, réseau de transport multimodal au Congo : taxi électrique, van autonome, bus BRT et tram dans une seule app avec un seul compte. Bandeau d’accroche, chiffres clés, les quatre modes, parcours en quatre étapes, ville pilote Ouesso, téléchargement de l’app et contact. Comme un site vitrine de service de mobilité.">
+<meta name="description" content="Ride Mobility : taxi, van autonome, bus et tram dans une seule app, un seul compte. Ville pilote : Ouesso.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f5,#0e1712);--card:light-dark(#ffffff,#15221a);--ink:light-dark(#18211b,#e8efe9);--soft:light-dark(#4b5850,#a8b7ad);--rule:light-dark(#dce3dd,#29392f);--navy:#14243a;--navy2:#1d3250;--green:#4a9d4f;--blue:#274a72;--sky:#8fd394}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.08;margin:0}
+a{color:inherit}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:999px;font-weight:600;text-decoration:none;border:2px solid transparent}
+.btn.g{background:var(--green);color:#fff}.btn.o{border-color:currentColor}
+.btn:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px}
+.top img{height:54px;width:auto}
+.top nav{display:flex;gap:22px;font-size:15px}
+.top nav a{text-decoration:none;opacity:.85}.top nav a:hover{opacity:1}
+@media(max-width:760px){.top nav{display:none}}
+.hero{position:relative;background:linear-gradient(120deg,#3f8a44 0%,#274a72 62%,#14243a 100%);color:#fff;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:40px;align-items:center;padding-block:56px 64px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr);padding-block:36px 44px}}
+.hero h1{font-size:clamp(36px,5.4vw,58px)}
+.hero p{font-size:18px;color:#e6f0e8;max-width:52ch;margin:18px 0 26px}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px}
+.hero figure{margin:0;border-radius:24px;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.hero figure img{display:block;width:100%;height:auto}
+.eyebrow{font-weight:600;color:var(--sky);margin:0 0 12px}
+</style>
+<header class="top"><div class="wrap">
+<a href="#accueil"><img src="assets/ride-logo-blanc.png" alt="RIDE — Ride with Pride"></a>
+<nav aria-label="Navigation principale"><a href="#modes">Les modes</a><a href="#parcours">Comment ça marche</a><a href="#villes">Villes</a><a href="#app">L’app</a><a href="#contact">Contact</a></nav>
+</div></header>
+
+<section class="hero" id="accueil"><div class="wrap">
+<div>
+<p class="eyebrow">Ride Mobility · Ride with Pride</p>
+<h1>Laissez la voiture, prenez le Ride</h1>
+<p>Taxi électrique, van autonome, bus et tram : planifiez, réservez et payez tous vos trajets dans une seule app, avec un seul compte. Première ville : Ouesso.</p>
+<div class="cta"><a class="btn g" href="#app">Télécharger l’app</a><a class="btn o" href="#modes">Découvrir les modes</a></div>
+</div>
+<figure><img src="assets/ride-taxi.jpg" alt="Taxi électrique aux couleurs RIDE dans une rue" width="1200" height="635"></figure>
+</div></section>
+
+<style>
+.stats{background:var(--navy);color:#fff}
+.stats .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding-block:28px}
+@media(max-width:760px){.stats .wrap{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stats div{border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:18px;text-align:center}
+.stats b{display:block;font:700 34px 'Space Grotesk',sans-serif;color:var(--sky)}
+.stats span{font-size:14px;color:#c9d6e4}
+</style>
+<section class="stats" aria-label="Ride en chiffres"><div class="wrap">
+<div><b>4</b><span>modes de transport</span></div>
+<div><b>1</b><span>app et un seul compte</span></div>
+<div><b>2</b><span>lignes de bus à Ouesso</span></div>
+<div><b>24/7</b><span>salle de contrôle</span></div>
+</div></section>
+
+<style>
+.about .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center;padding-block:72px}
+@media(max-width:860px){.about .wrap{grid-template-columns:minmax(0,1fr);padding-block:48px}}
+.about img{width:100%;height:auto;border-radius:22px;display:block}
+.about h2{font-size:clamp(30px,4vw,44px);margin-bottom:14px}
+.about p{color:var(--soft);max-width:58ch}
+.about ul{padding-left:20px;margin:16px 0 24px}.about li{margin-bottom:6px}
+.k{color:var(--green)}
+</style>
+<section class="about"><div class="wrap">
+<img src="assets/ridebus-valideur.jpg" alt="Valideur RideBus sans contact à bord d’un bus" width="800" height="830" loading="lazy">
+<div>
+<p class="eyebrow k">Ride Mobility</p>
+<h2>Votre solution de mobilité tout-en-un</h2>
+<p>Ride Mobility, pôle mobilité de Corail LLC, réunit tous les modes de transport de la ville sous une même marque. Un compte unique, une carte rechargeable ou un QR code, et le même paiement partout.</p>
+<ul>
+<li>Recharge par Corail Pay, mobile money ou carte bancaire</li>
+<li>Pass mensuel illimité sur le réseau de bus</li>
+<li>Kiosque libre-service dans chaque station</li>
+</ul>
+<a class="btn g" href="#modes">Nos services</a>
+</div>
+</div></section>
+
+<style>
+.modes{background:var(--navy);color:#fff}
+.modes .wrap{padding-block:72px}
+.modes h2{font-size:clamp(30px,4vw,44px);text-align:center}
+.modes .lead{text-align:center;color:#c9d6e4;margin:12px auto 36px;max-width:56ch}
+.mg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+@media(max-width:980px){.mg{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.mg{grid-template-columns:minmax(0,1fr)}}
+.mode{background:var(--navy2);border-radius:20px;padding:26px;border-top:5px solid var(--sky)}
+.mode.main{background:var(--blue)}
+.mode svg{width:44px;height:44px;stroke:var(--sky);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mode h3{font-size:24px;margin:14px 0 8px}.mode p{margin:0;color:#c9d6e4;font-size:15px}
+</style>
+<section class="modes" id="modes"><div class="wrap">
+<h2>Quatre modes, un seul réseau</h2>
+<p class="lead">Chaque mode a son rôle : le bus transporte le plus grand nombre, le taxi et le van vous déposent au plus près.</p>
+<div class="mg">
+<article class="mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><path d="M3 12h18M9 7l1-3h4l1 3"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg><h3>Ride Taxi</h3><p>Taxis électriques à la demande, de porte à porte, réservables dans l’app ou au kiosque.</p></article>
+<article class="mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16V9a3 3 0 0 1 3-3h9l4 4v6z"/><path d="M3 11h18"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M12 3v3"/></svg><h3>Ride Van autonome</h3><p>Navettes autonomes pour le premier et le dernier kilomètre jusqu’aux stations.</p></article>
+<article class="mode main"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21v-3M16 21v-3"/><circle cx="8" cy="14.5" r="1"/><circle cx="16" cy="14.5" r="1"/></svg><h3>Ride Bus</h3><p>Le réseau de bus rapide en voie réservée : la colonne vertébrale du système.</p></article>
+<article class="mode"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="12" height="13" rx="3"/><path d="M6 12h12M9 21l1.5-3M15 21l-1.5-3M9 2h6M12 2v3"/></svg><h3>Ride Tram</h3><p>Des axes lourds sur les corridors les plus chargés, dans une phase ultérieure.</p></article>
+</div>
+</div></section>
+
+<style>
+.steps .wrap{padding-block:72px}
+.steps h2{font-size:clamp(30px,4vw,44px);margin-bottom:28px}
+.sg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;counter-reset:s}
+@media(max-width:860px){.sg{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.sg{grid-template-columns:minmax(0,1fr)}}
+.step{background:var(--card);border:1px solid var(--rule);border-radius:20px;padding:24px}
+.step b{font:700 40px 'Space Grotesk',sans-serif;color:var(--green)}
+.step h3{font-size:22px;margin:6px 0 8px}.step p{margin:0;color:var(--soft);font-size:15px}
+.step.last{background:var(--blue);border-color:var(--blue);color:#fff}.step.last b{color:var(--sky)}.step.last p{color:#dbe5ef}
+</style>
+<section class="steps" id="parcours"><div class="wrap">
+<h2>Comment ça marche</h2>
+<div class="sg">
+<div class="step"><b>1</b><h3>Rechargez</h3><p>Créditez votre compte ou prenez un Pass dans l’app ou au kiosque de la station.</p></div>
+<div class="step"><b>2</b><h3>Planifiez</h3><p>L’app combine bus, taxi et van et affiche les prochains passages en temps réel.</p></div>
+<div class="step"><b>3</b><h3>Validez</h3><p>Passez votre carte ou votre QR code sur le valideur RideBus : un geste, c’est parti.</p></div>
+<div class="step last"><b>4</b><h3>Voyagez</h3><p>Suivez votre trajet, votre solde et vos reçus depuis le même compte.</p></div>
+</div>
+</div></section>
+
+<style>
+.cities{background:linear-gradient(120deg,#3f8a44,#274a72);color:#fff}
+.cities .wrap{padding-block:64px}
+.cities h2{font-size:clamp(30px,4vw,44px);margin-bottom:28px}
+.cg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:860px){.cg{grid-template-columns:minmax(0,1fr)}}
+.city{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:20px;padding:26px}
+.city small{font-weight:600;color:var(--sky)}.city h3{font-size:30px;margin:6px 0 10px}.city p{margin:0;color:#eef4ef}
+</style>
+<section class="cities" id="villes"><div class="wrap">
+<h2>Ouesso d’abord, puis Brazzaville et Pointe-Noire</h2>
+<div class="cg">
+<div class="city"><small>Ville pilote</small><h3>Ouesso</h3><p>Deux lignes Ride Bus sur la RN2 : Port d’ATC – Mokéko et Aéroport – Ketta, avec taxis et vans en rabattement.</p></div>
+<div class="city"><small>Capitale</small><h3>Brazzaville</h3><p>Un réseau de lignes hiérarchisé, conçu selon les standards de ligne RATP / IDFM.</p></div>
+<div class="city"><small>Ville portuaire</small><h3>Pointe-Noire</h3><p>Des stations côtières et intérieures, pour desservir le port et le front de mer.</p></div>
+</div>
+</div></section>
+
+<style>
+.app .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;align-items:center;padding-block:72px}
+@media(max-width:860px){.app .wrap{grid-template-columns:minmax(0,1fr)}}
+.app h2{font-size:clamp(30px,4vw,44px);margin-bottom:14px}.app p{color:var(--soft);max-width:54ch}
+.stores{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.store{display:flex;align-items:center;gap:10px;background:var(--navy);color:#fff;border-radius:14px;padding:10px 18px;min-height:52px;text-decoration:none}
+.store small{display:block;font-size:12px;opacity:.8}.store b{font-size:17px}
+.phone{justify-self:center;width:260px;background:var(--navy);border-radius:40px;padding:14px;box-shadow:0 24px 48px rgba(20,36,58,.3)}
+.screen{background:#f6f8f5;color:#18211b;border-radius:28px;padding:22px 18px;display:grid;gap:12px}
+.screen h3{font-size:20px;color:var(--blue)}
+.opt{background:#fff;border:1px solid #c9d2c9;border-radius:14px;padding:10px 12px;font-size:14px}
+.opt.on{border:2px solid var(--green)}.opt span{display:block;color:#2f6b33;font-weight:600}
+.screen .go{background:var(--blue);color:#fff;text-align:center;border-radius:999px;padding:10px;font-weight:600}
+</style>
+<section class="app" id="app"><div class="wrap">
+<div>
+<p class="eyebrow k">L’app Ride</p>
+<h2>Téléchargez l’app Ride</h2>
+<p>Itinéraires multimodaux, réservation de taxi et de van, temps réel des bus, Pass et QR code de validation, rechargement en quelques secondes. L’app arrive bientôt sur les stores.</p>
+<div class="stores">
+<a class="store" href="#contact"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l11 9-11 9z" fill="#8fd394"/></svg><span><small>Bientôt sur</small><b>Google Play</b></span></a>
+<a class="store" href="#contact"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="18" r="1.2" fill="#fff"/></svg><span><small>Bientôt sur</small><b>App Store</b></span></a>
+</div>
+</div>
+<div class="phone" aria-hidden="true"><div class="screen">
+<h3>Où allez-vous ?</h3>
+<div class="opt">Marché de Ouésso</div>
+<div class="opt on">Van · Bus · Taxi<span>32 min · recommandé</span></div>
+<div class="opt">Bus ligne 10<span style="color:#4b5850;font-weight:400">38 min</span></div>
+<div class="go">Réserver</div>
+</div></div>
+</div></section>
+
+<style>
+.contact{background:var(--navy);color:#fff;text-align:center}
+.contact .wrap{padding-block:64px}
+.contact h2{font-size:clamp(28px,3.6vw,40px)}
+.contact p{color:#c9d6e4;max-width:60ch;margin:14px auto 24px}
+.big{font:700 clamp(36px,6vw,64px) 'Space Grotesk',sans-serif;color:var(--sky);margin:6px 0 4px}
+</style>
+<section class="contact" id="contact"><div class="wrap">
+<h2>Réservez votre Ride</h2>
+<p class="big">3615</p>
+<p>Composez le 3615 pour réserver un taxi, ou écrivez-nous pour un partenariat : autorités, bailleurs, constructeurs et partenaires technologiques.</p>
+<a class="btn g" href="mailto:jmaurynn@corail-holding.com">jmaurynn@corail-holding.com</a>
+</div></section>
+
+<style>
+footer{background:#0d1828;color:#c9d6e4;font-size:14px}
+footer .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,1fr));gap:28px;padding-block:40px}
+@media(max-width:760px){footer .wrap{grid-template-columns:minmax(0,1fr)}}
+footer img{height:56px;width:auto}footer h3{font:600 14px Inter,sans-serif;color:var(--sky);margin-bottom:10px}
+footer ul{list-style:none;margin:0;padding:0}footer li{margin-bottom:6px}footer a{text-decoration:none}footer a:hover{text-decoration:underline}
+.copy{border-top:1px solid #22324a;text-align:center;padding:14px 20px;font-size:13px}
+</style>
+<footer><div class="wrap">
+<div><img src="assets/ride-logo-blanc.png" alt="RIDE"><p>Le transport multimodal intelligent, un pôle de Corail LLC.</p></div>
+<div><h3>Liens utiles</h3><ul><li><a href="#accueil">Accueil</a></li><li><a href="#modes">Les modes</a></li><li><a href="#villes">Villes</a></li><li><a href="#app">L’app</a></li></ul></div>
+<div><h3>Services</h3><ul><li>Ride Taxi</li><li>Ride Van autonome</li><li>Ride Bus</li><li>Ride Tram</li></ul></div>
+<div><h3>Contact</h3><ul><li>Ride Mobility · Corail LLC</li><li>Gaithersburg, Maryland</li><li><a href="mailto:jmaurynn@corail-holding.com">jmaurynn@corail-holding.com</a></li></ul></div>
+</div><p class="copy">© 2026 Ride Mobility · Corail LLC. Tous droits réservés.</p></footer>
+</body>
+</html>
