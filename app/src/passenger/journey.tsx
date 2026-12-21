@@ -35,10 +35,24 @@ function Search({ onPay, onDone }: { onPay: (p: any) => void; onDone: () => void
   const [sort, setSort] = useState<'price' | 'time'>('price');
   const [pick, setPick] = useState<any | null>(null);
   const [err, setErr] = useState('');
+  // Lien profond depuis le site : #voyager?from=POT&to=ELA&date=2026-12-22&first=taxi&last=bus
+  const deep = useMemo(() => {
+    const h = location.hash; if (!h.startsWith('#voyager')) return null;
+    return new URLSearchParams(h.split('?')[1] ?? '');
+  }, []);
+  const [auto, setAuto] = useState(false);
   useEffect(() => {
     if (!stops.length || from) return;
-    setFrom(stops.find((s) => s.code === 'POT')?.id ?? stops[0].id);
-    setTo(stops.find((s) => s.code === 'ELA')?.id ?? stops[stops.length - 1].id);
+    const code = (k: string) => deep?.get(k) ? stops.find((s) => s.code === deep.get(k)!.toUpperCase())?.id : undefined;
+    setFrom(code('from') ?? stops.find((s) => s.code === 'POT')?.id ?? stops[0].id);
+    setTo(code('to') ?? stops.find((s) => s.code === 'ELA')?.id ?? stops[stops.length - 1].id);
+    if (deep) {
+      const d = deep.get('date'); if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= new Date().toISOString().slice(0, 10)) setDate(d);
+      if (deep.get('first') === 'bus') setFirst('bus');
+      if (deep.get('last') === 'bus') setLast('bus');
+      if (code('from') && code('to')) setAuto(true);
+      history.replaceState(null, '', location.pathname + location.search);
+    }
   }, [stops.length]);
   const S = (id: string) => stops.find((s) => s.id === id);
   const go = async () => {
@@ -50,6 +64,7 @@ function Search({ onPay, onDone }: { onPay: (p: any) => void; onDone: () => void
       setRes(r ?? []);
     } catch (e: any) { setErr(e.message); setRes([]); }
   };
+  useEffect(() => { if (auto && from && to) { setAuto(false); go(); } }, [auto, from, to]);
   const list = [...(res ?? [])].sort((x, y) => sort === 'price' ? Number(x.total) - Number(y.total) : mins(x.departs_at ?? x.legs[0].departs_at, x.arrives_at ?? x.legs.at(-1).arrives_at) - mins(y.departs_at ?? y.legs[0].departs_at, y.arrives_at ?? y.legs.at(-1).arrives_at));
   if (pick) return <Book it={pick} from={S(from)} to={S(to)} first={first} last={last} onBack={() => setPick(null)} onPay={onPay} onDone={onDone} />;
   const sel = (v: string, set: (x: string) => void, label: string) => (

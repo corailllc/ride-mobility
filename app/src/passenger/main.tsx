@@ -13,7 +13,7 @@ type Tab = 'home' | 'travel' | 'trips' | 'pass' | 'account';
 
 function App() {
   const { profile } = useApp();
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTab] = useState<Tab>(() => (location.hash.startsWith('#voyager') ? 'travel' : 'home'));
   const cities = useQuery((a) => a.select('cities', { eq: { status: 'active' }, order: 'name' })).data;
   const city = cities?.find((c) => c.id === profile?.city_id) ?? cities?.[0];
   const [pay, setPay] = useState<any | null>(null);

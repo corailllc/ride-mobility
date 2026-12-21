@@ -3,486 +3,245 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ride Mobility</title>
-<meta name="claude:search" content="Landing page de Ride Mobility, réseau de transport multimodal au Congo : taxi électrique, navette fluviale, bus BRT et tram dans une seule app avec un seul compte. Bandeau d’accroche, chiffres clés, les quatre modes, parcours en quatre étapes, ville pilote Ouesso, téléchargement de l’app et contact. Comme un site vitrine de service de mobilité.">
-<meta name="description" content="Ride Mobility : taxi, navette fluviale, bus et tram dans une seule app, un seul compte. Ville pilote : Ouesso.">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<title>RIDE Mobility · Transport multimodal au Congo</title>
+<meta name="description" content="RIDE Mobility : bus, taxi, train et autocar dans une seule app. Réservez votre trajet porte à porte, payez avec Corail Pay, validez un billet à chaque étape.">
+<link rel="icon" href="assets/ride-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f8f5,#0e1712);--card:light-dark(#ffffff,#15221a);--ink:light-dark(#18211b,#e8efe9);--soft:light-dark(#4b5850,#a8b7ad);--rule:light-dark(#dce3dd,#29392f);--navy:#14243a;--navy2:#1d3250;--green:#4a9d4f;--blue:#274a72;--sky:#8fd394}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.08;margin:0}
+:root{--navy:#0f1d2e;--navy2:#16283d;--green:#4a9d4f;--green-d:#3a8540;--ink:#17211b;--soft:#56645b;--rule:#dfe5e0;--bg:#f5f7f4;--card:#fff;--r:16px}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font:16px/1.55 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.1;letter-spacing:-.01em}
 a{color:inherit}
-.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
-.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:999px;font-weight:600;text-decoration:none;border:2px solid transparent}
-.btn.g{background:var(--green);color:#fff}.btn.o{border-color:currentColor}
-.btn:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
-html{scroll-padding-top:72px;scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:999px;font-weight:600;text-decoration:none;border:1px solid transparent;cursor:pointer;font:600 15px Inter,sans-serif;transition:background .15s,border-color .15s}
+.btn.primary{background:var(--green);color:#fff}.btn.primary:hover{background:var(--green-d)}
+.btn.ghost{border-color:rgba(255,255,255,.35);color:#fff;background:transparent}.btn.ghost:hover{border-color:#fff}
+.btn.line{border-color:var(--rule);background:#fff;color:var(--ink)}.btn.line:hover{border-color:var(--green)}
+.eyebrow{font:600 12px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--green)}
+section{padding:96px 0}
+section h2{font-size:clamp(30px,4vw,44px);margin:10px 0 14px}
+.lead{color:var(--soft);font-size:18px;max-width:640px}
+
+/* En-tête */
+header{position:sticky;top:0;z-index:20;background:rgba(15,29,46,.92);backdrop-filter:blur(10px);color:#fff}
+header .wrap{display:flex;align-items:center;gap:28px;height:68px}
+header img{height:46px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 20px 'Space Grotesk',Inter,sans-serif;letter-spacing:.02em}.brand b{color:#7fd184;font-weight:700}
+header nav{display:flex;gap:22px;margin-left:auto;font-size:15px}
+header nav a{text-decoration:none;opacity:.85}header nav a:hover{opacity:1}
+header .btn{padding:9px 16px}
+@media(max-width:820px){header nav{display:none}header .btn{margin-left:auto}}
+
+/* Hero + réservation */
+.hero{background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 70%,#1d3a33 100%);color:#fff;padding:72px 0 0;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:end}
+.hero h1{font-size:clamp(38px,5.4vw,62px);margin:14px 0 18px}
+.hero h1 em{font-style:normal;color:#7fd184}
+.hero p.lead{color:#c6d2dc}
+.book{background:#fff;color:var(--ink);border-radius:20px;padding:22px;margin:30px 0 72px;box-shadow:0 20px 50px rgba(0,0,0,.25);max-width:620px}
+.book h3{font-size:19px;margin-bottom:14px}
+.book .g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.book label{display:block;font-size:12px;font-weight:600;color:var(--soft);margin-bottom:4px}
+.book select,.book input{width:100%;padding:11px 12px;border:1px solid var(--rule);border-radius:10px;font:15px Inter,sans-serif;background:#fff;color:var(--ink)}
+.book .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.book small{color:var(--soft);font-size:13px}
+.phone{justify-self:center;width:300px;border-radius:38px 38px 0 0;border:10px solid #0a121c;border-bottom:0;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.4);height:560px}
+.phone img{width:100%;height:auto;display:block}
+@media(max-width:900px){.hero .wrap{grid-template-columns:1fr}.phone{display:none}.book .g{grid-template-columns:1fr}}
+
+/* Applications */
+.apps-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.app-card{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;text-decoration:none;transition:transform .15s,box-shadow .15s}
+.app-card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(15,29,46,.10)}
+.app-card .shot{aspect-ratio:16/10;background:#e9eee9;overflow:hidden}
+.app-card .shot img{width:100%;height:100%;object-fit:cover;object-position:top left;display:block}
+.app-card .shot.tall img{object-position:top center}
+.app-card .body{padding:18px 18px 20px;display:flex;flex-direction:column;gap:6px;flex:1}
+.app-card h3{font-size:20px}
+.app-card p{color:var(--soft);font-size:14.5px;flex:1}
+.app-card .go{font-weight:600;color:var(--green);font-size:14.5px;margin-top:8px}
+.app-card .who{font:600 11px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
+@media(max-width:960px){.apps-grid{grid-template-columns:1fr 1fr}}@media(max-width:620px){.apps-grid{grid-template-columns:1fr}}
+.apk{margin-top:28px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;background:var(--navy);color:#fff;border-radius:var(--r);padding:22px 24px}
+.apk b{font-family:'Space Grotesk',Inter,sans-serif;font-size:20px}
+.apk p{color:#c6d2dc;font-size:14.5px;flex:1;min-width:240px}
+
+/* Voyage */
+.trip{background:#fff;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.trip .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.legs{list-style:none;padding:0;margin:28px 0;display:grid;gap:14px}
+.legs li{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}
+.legs .n{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font:700 16px 'Space Grotesk',Inter,sans-serif;color:#fff}
+.legs b{display:block}.legs span{color:var(--soft);font-size:14.5px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.trio img{width:100%;height:auto;border-radius:18px;border:1px solid var(--rule);display:block}
+@media(max-width:900px){.trip .wrap{grid-template-columns:1fr}}
+
+/* Exploitants */
+.ops .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:40px}
+figure{background:#fff;border:1px solid var(--rule);border-radius:var(--r);overflow:hidden}
+figure img{width:100%;height:auto;display:block}
+figcaption{padding:14px 18px;font-size:14.5px;color:var(--soft)}figcaption b{color:var(--ink)}
+@media(max-width:820px){.ops .grid2{grid-template-columns:1fr}}
+
+/* Réseau */
+.cities{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:36px}
+.city{background:#fff;border:1px solid var(--rule);border-radius:var(--r);padding:22px}
+.city .st{display:inline-block;font:600 12px Inter;padding:4px 10px;border-radius:999px;background:#e6f3e6;color:var(--green-d);margin-bottom:12px}
+.city h3{font-size:24px;margin-bottom:6px}.city p{color:var(--soft);font-size:14.5px}
+@media(max-width:820px){.cities{grid-template-columns:1fr}}
+
+/* Contact / pied */
+.contact{background:var(--navy);color:#fff;text-align:center}
+.contact .lead{color:#c6d2dc;margin:0 auto 26px}
+footer{background:#0a1420;color:#9fb0bf;font-size:14px;padding:28px 0}
+footer .wrap{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+footer img{height:40px}
 </style>
 </head>
 <body>
 
-<style>
-.top{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff}
-.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px}
-.top img{height:54px;width:auto}
-.top nav{display:flex;gap:22px;font-size:15px}
-.top nav a{text-decoration:none;opacity:.85}.top nav a:hover{opacity:1}
-@media(max-width:760px){.top nav{display:none}}
-.hero{position:relative;background:linear-gradient(120deg,#3f8a44 0%,#274a72 62%,#14243a 100%);color:#fff;overflow:hidden}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:40px;align-items:center;padding-block:56px 64px}
-@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr);padding-block:36px 44px}}
-.hero h1{font-size:clamp(36px,5.4vw,58px)}
-.hero p{font-size:18px;color:#e6f0e8;max-width:52ch;margin:18px 0 26px}
-.hero .cta{display:flex;flex-wrap:wrap;gap:12px}
-.hero figure{margin:0;border-radius:24px;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.35)}
-.hero figure img{display:block;width:100%;height:auto}
-.eyebrow{font-weight:600;color:var(--sky);margin:0 0 12px}
-</style>
-<header class="top"><div class="wrap">
-<a href="#accueil"><img src="assets/ride-logo-blanc.png" alt="RIDE — Ride with Pride"></a>
-<nav aria-label="Navigation principale"><a href="#modes">Les modes</a><a href="#bus">Le bus</a><a href="#stations">Stations</a><a href="#parcours">Comment ça marche</a><a href="#villes">Villes</a><a href="#app">L’app</a><a href="#ecosysteme">Écosystème</a><a href="#contact">Contact</a></nav>
+<header><div class="wrap">
+  <a class="brand" href="#"><img src="assets/ride-logo-blanc.png" alt=""><span>RIDE <b>Mobility</b></span></a>
+  <nav><a href="#reserver">Réserver</a><a href="#apps">Les applications</a><a href="#voyage">Voyage porte à porte</a><a href="#exploitants">Exploitants</a><a href="#reseau">Réseau</a></nav>
+  <a class="btn primary" href="./app/passenger/">Ouvrir l’app</a>
 </div></header>
 
-<section class="hero" id="accueil"><div class="wrap">
-<div>
-<p class="eyebrow">Ride Mobility · Ride with Pride</p>
-<h1>Laissez la voiture, prenez le Ride</h1>
-<p>Taxi électrique, navette fluviale, bus et tram : planifiez, réservez et payez tous vos trajets dans une seule app, avec un seul compte. Première ville : Ouesso.</p>
-<div class="cta"><a class="btn g" href="#app">Télécharger l’app</a><a class="btn o" href="#modes">Découvrir les modes</a></div>
-</div>
-<figure><img src="assets/ride-taxi.jpg" alt="Taxi électrique aux couleurs RIDE dans une rue" width="1200" height="635"></figure>
+<section class="hero" id="reserver"><div class="wrap">
+  <div>
+    <span class="eyebrow">Congo · Ouesso, Brazzaville, Pointe-Noire</span>
+    <h1>Bus, taxi, train et autocar.<br><em>Un seul trajet, une seule app.</em></h1>
+    <p class="lead">Composez votre voyage de porte à porte, comparez les prix et les horaires, choisissez votre place et vos bagages, puis payez avec Corail Pay. Un billet est émis pour chaque étape.</p>
+
+    <form class="book" id="book" autocomplete="off">
+      <h3>Réservez votre voyage</h3>
+      <div class="g">
+        <div><label for="from">Départ</label><select id="from"></select></div>
+        <div><label for="to">Arrivée</label><select id="to"></select></div>
+        <div><label for="date">Date</label><input type="date" id="date"></div>
+        <div class="g" style="gap:10px">
+          <div><label for="first">Vers la gare</label><select id="first"><option value="taxi">Taxi</option><option value="bus">Bus</option></select></div>
+          <div><label for="last">Après la gare</label><select id="last"><option value="taxi">Taxi</option><option value="bus">Bus</option></select></div>
+        </div>
+      </div>
+      <div class="acts">
+        <button class="btn primary" type="submit">Voir les trajets</button>
+        <button class="btn line" type="button" id="demo">Essayer en démo</button>
+        <small>Train et autocar entre Brazzaville et Pointe-Noire, taxi ou bus aux deux bouts.</small>
+      </div>
+    </form>
+  </div>
+  <div class="phone"><img src="assets/ecrans/pax-results.jpg" alt="Résultats de recherche dans l’app RIDE : trajets taxi + autocar + taxi classés par prix" width="780" height="1688"></div>
 </div></section>
 
-<style>
-.stats{background:var(--navy);color:#fff}
-.stats .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding-block:28px}
-@media(max-width:760px){.stats .wrap{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.stats div{border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:18px;text-align:center}
-.stats b{display:block;font:700 34px 'Space Grotesk',sans-serif;color:var(--sky)}
-.stats span{font-size:14px;color:#c9d6e4}
-</style>
-<section class="stats" aria-label="Ride en chiffres"><div class="wrap">
-<div><b>4</b><span>modes de transport</span></div>
-<div><b>1</b><span>app et un seul compte</span></div>
-<div><b>2</b><span>lignes de bus à Ouesso</span></div>
-<div><b>24/7</b><span>salle de contrôle</span></div>
+<section id="apps"><div class="wrap">
+  <span class="eyebrow">Les applications</span>
+  <h2>Sept applications, une seule base de données</h2>
+  <p class="lead">Cliquez sur une application pour l’ouvrir. Les écrans ci-dessous sont de vraies captures de la plateforme.</p>
+  <div class="apps-grid">
+    <a class="app-card" href="./app/passenger/"><div class="shot tall"><img src="assets/ecrans/pax-home.jpg" alt="Accueil de l’app voyageur" loading="lazy"></div>
+      <div class="body"><span class="who">Voyageurs</span><h3>App voyageur</h3><p>Commander un taxi, prendre le bus avec le Go Pass, réserver train et autocar, retrouver ses billets.</p><span class="go">Ouvrir l’app →</span></div></a>
+    <a class="app-card" href="./app/driver/"><div class="shot tall"><img src="assets/ecrans/drv-service.jpg" alt="App chauffeur de bus : ligne 10, arrêts, validation et vente sur TPE" loading="lazy"></div>
+      <div class="body"><span class="who">Chauffeurs</span><h3>App chauffeur</h3><p>Adaptée au métier : bus, taxi, navette, train, autocar. Validation des billets et encaissement sur TPE Corail Pay.</p><span class="go">Ouvrir l’app →</span></div></a>
+    <a class="app-card" href="./app/console/"><div class="shot"><img src="assets/ecrans/con-tableau.jpg" alt="Tableau de bord de la console compagnie" loading="lazy"></div>
+      <div class="body"><span class="who">Compagnies</span><h3>Console compagnie</h3><p>Flotte, dispatching, chauffeurs, lignes, tarifs, salle de contrôle en temps réel, équipements, régie, facturation, comptabilité.</p><span class="go">Ouvrir la console →</span></div></a>
+    <a class="app-card" href="./app/super-console/"><div class="shot"><img src="assets/ecrans/sc-apercu.jpg" alt="Vue d’ensemble de la super console Corail LLC" loading="lazy"></div>
+      <div class="body"><span class="who">Corail LLC</span><h3>Super console</h3><p>Pays, compagnies, villes, arrêts, correspondances, tarifs de référence et comptes Corail Pay de tout le réseau.</p><span class="go">Ouvrir la super console →</span></div></a>
+    <a class="app-card" href="./app/kiosk/"><div class="shot"><img src="assets/ecrans/kiosk.jpg" alt="Borne de commande de taxi dans un hôtel" loading="lazy"></div>
+      <div class="body"><span class="who">Hôtels et partenaires</span><h3>Borne taxi</h3><p>Un bouton, un taxi : la borne commande le chauffeur le plus proche et affiche son indicatif et son arrivée.</p><span class="go">Ouvrir la borne →</span></div></a>
+    <a class="app-card" href="./app/avi/"><div class="shot"><img src="assets/ecrans/avi.jpg" alt="Écran d’information voyageurs en station" loading="lazy"></div>
+      <div class="body"><span class="who">Stations</span><h3>Écran AVI</h3><p>Prochains passages en temps réel, thermomètre de ligne et info trafic, sur les écrans des gares et des stations.</p><span class="go">Ouvrir l’écran →</span></div></a>
+  </div>
+  <div class="apk">
+    <b>App voyageur pour Android</b>
+    <p>Téléchargez l’APK et installez-le sur votre téléphone (autorisez l’installation depuis cette source si Android le demande). La tablette publicitaire embarquée s’ouvre <a href="./app/tablet/">ici</a>.</p>
+    <a class="btn primary" href="https://github.com/corailllc/ride-mobility/releases/download/apk-latest/ride-voyageur.apk">Télécharger l’APK</a>
+    <a class="btn ghost" href="./demo/">Toutes les apps en démo</a>
+  </div>
 </div></section>
 
-<style>
-.about .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center;padding-block:72px}
-@media(max-width:860px){.about .wrap{grid-template-columns:minmax(0,1fr);padding-block:48px}}
-.about img{width:100%;height:auto;border-radius:22px;display:block}
-.about h2{font-size:clamp(30px,4vw,44px);margin-bottom:14px}
-.about p{color:var(--soft);max-width:58ch}
-.about ul{padding-left:20px;margin:16px 0 24px}.about li{margin-bottom:6px}
-.k{color:var(--green)}
-</style>
-<section class="about"><div class="wrap">
-<img src="assets/ridebus-valideur.jpg" alt="Valideur RideBus sans contact à bord d’un bus" width="800" height="830" loading="lazy">
-<div>
-<p class="eyebrow k">Ride Mobility</p>
-<h2>Votre solution de mobilité tout-en-un</h2>
-<p>Ride Mobility, pôle mobilité de Corail LLC, réunit tous les modes de transport de la ville sous une même marque. Un compte unique, une carte rechargeable ou un QR code, et le même paiement partout.</p>
-<ul>
-<li>Recharge par Corail Pay, mobile money ou carte bancaire</li>
-<li>Pass mensuel illimité sur le réseau de bus</li>
-<li>Kiosque libre-service dans chaque station</li>
-</ul>
-<a class="btn g" href="#modes">Nos services</a>
-</div>
+<section class="trip" id="voyage"><div class="wrap">
+  <div>
+    <span class="eyebrow">Voyage porte à porte</span>
+    <h2>De Poto-Poto à l’Hôtel Elaïs, en un seul achat</h2>
+    <p class="lead">L’app calcule l’heure à laquelle partir de chez vous pour arriver à la gare avant l’embarquement, puis enchaîne le trajet principal et le dernier kilomètre.</p>
+    <ol class="legs">
+      <li><span class="n" style="background:#2f7fc1">1</span><div><b>Taxi ou bus jusqu’à la gare</b><span>Le taxi de la première étape se commande depuis le billet, à l’heure prévue.</span></div></li>
+      <li><span class="n" style="background:#c2571a">2</span><div><b>Train ou autocar</b><span>Comparateur des opérateurs, classes, places restantes, choix du siège et franchise bagages.</span></div></li>
+      <li><span class="n" style="background:#3f9446">3</span><div><b>Taxi ou bus jusqu’à destination</b><span>Un QR code par étape, validé à bord ou par le chauffeur. Paiement unique par Corail Pay.</span></div></li>
+    </ol>
+    <a class="btn primary" href="#reserver">Réserver un voyage</a>
+  </div>
+  <div class="trio">
+    <img src="assets/ecrans/pax-results.jpg" alt="Comparateur de trajets" loading="lazy">
+    <img src="assets/ecrans/pax-book.jpg" alt="Détail du voyage, bagages et choix de la place" loading="lazy">
+    <img src="assets/ecrans/pax-gopass.jpg" alt="Go Pass avec QR code" loading="lazy">
+  </div>
 </div></section>
 
-<style>
-.modes{background:var(--navy);color:#fff}
-.modes .wrap{padding-block:72px}
-.modes h2{font-size:clamp(30px,4vw,44px);text-align:center}
-.modes .lead{text-align:center;color:#c9d6e4;margin:12px auto 36px;max-width:56ch}
-.mg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
-@media(max-width:980px){.mg{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.mg{grid-template-columns:minmax(0,1fr)}}
-.mode{background:var(--navy2);border-radius:20px;padding:26px;border-top:5px solid var(--sky)}
-.mode.main{background:var(--blue)}
-.mode svg{width:44px;height:44px;stroke:var(--sky);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.mode h3{font-size:24px;margin:14px 0 8px}.mode p{margin:0;color:#c9d6e4;font-size:15px}
-</style>
-<section class="modes" id="modes"><div class="wrap">
-<h2>Quatre modes, un seul réseau</h2>
-<p class="lead">Chaque mode a son rôle : le bus transporte le plus grand nombre, le taxi vous dépose au plus près, la navette fluviale relie les rives.</p>
-<div class="mg">
-<article class="mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><path d="M3 12h18M9 7l1-3h4l1 3"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg><h3>Ride Taxi</h3><p>Taxis électriques à la demande, de porte à porte, réservables dans l’app ou au kiosque.</p></article>
-<article class="mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h18l-2.5 4h-13z"/><path d="M6 14V9h9l3 5"/><path d="M9 9V6h3v3"/><path d="M2 21c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1"/></svg><h3>Ride Navette fluviale</h3><p>Des navettes sur la Sangha, de l’embarcadère d’Ouesso vers les rives et les villages riverains.</p></article>
-<article class="mode main"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21v-3M16 21v-3"/><circle cx="8" cy="14.5" r="1"/><circle cx="16" cy="14.5" r="1"/></svg><h3>Ride Bus</h3><p>Le réseau de bus rapide en voie réservée : la colonne vertébrale du système.</p></article>
-<article class="mode"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="12" height="13" rx="3"/><path d="M6 12h12M9 21l1.5-3M15 21l-1.5-3M9 2h6M12 2v3"/></svg><h3>Ride Tram</h3><p>Des axes lourds sur les corridors les plus chargés, dans une phase ultérieure.</p></article>
-</div>
+<section class="ops" id="exploitants"><div class="wrap">
+  <span class="eyebrow">Exploitants</span>
+  <h2>Tout le réseau piloté depuis une console</h2>
+  <p class="lead">Chaque compagnie dispose de sa console. Valideurs, TPE, bornes, tablettes et écrans s’y enregistrent et remontent leur état en direct.</p>
+  <div class="grid2">
+    <figure><img src="assets/ecrans/con-equipements.jpg" alt="Équipements connectés" loading="lazy"><figcaption><b>Équipements.</b> Valideurs, TPE Corail Pay, bornes, tablettes, écrans AVI et routeurs 5G, avec leur dernier signal.</figcaption></figure>
+    <figure><img src="assets/ecrans/con-stations.jpg" alt="Stations et information voyageurs" loading="lazy"><figcaption><b>Stations et AVI.</b> Écrans de chaque station et messages d’info trafic, repris dans l’app et sur les tablettes.</figcaption></figure>
+  </div>
 </div></section>
 
-<style>
-.steps .wrap{padding-block:72px}
-.steps h2{font-size:clamp(30px,4vw,44px);margin-bottom:28px}
-.sg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;counter-reset:s}
-@media(max-width:860px){.sg{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.sg{grid-template-columns:minmax(0,1fr)}}
-.step{background:var(--card);border:1px solid var(--rule);border-radius:20px;padding:24px}
-.step b{font:700 40px 'Space Grotesk',sans-serif;color:var(--green)}
-.step h3{font-size:22px;margin:6px 0 8px}.step p{margin:0;color:var(--soft);font-size:15px}
-.step.last{background:var(--blue);border-color:var(--blue);color:#fff}.step.last b{color:var(--sky)}.step.last p{color:#dbe5ef}
-</style>
-<section class="steps" id="parcours"><div class="wrap">
-<h2>Comment ça marche</h2>
-<div class="sg">
-<div class="step"><b>1</b><h3>Rechargez</h3><p>Créditez votre compte ou prenez un Pass dans l’app ou au kiosque de la station.</p></div>
-<div class="step"><b>2</b><h3>Planifiez</h3><p>L’app combine bus, taxi et navette fluviale et affiche les prochains passages en temps réel.</p></div>
-<div class="step"><b>3</b><h3>Validez</h3><p>Passez votre carte ou votre QR code sur le valideur RideBus : un geste, c’est parti.</p></div>
-<div class="step last"><b>4</b><h3>Voyagez</h3><p>Suivez votre trajet, votre solde et vos reçus depuis le même compte.</p></div>
-</div>
+<section id="reseau" style="padding-top:0"><div class="wrap">
+  <span class="eyebrow">Réseau</span>
+  <h2>Ouesso d’abord, puis Brazzaville et Pointe-Noire</h2>
+  <div class="cities">
+    <div class="city"><span class="st">Lancement prioritaire</span><h3>Ouesso</h3><p>Bus et taxi. Lignes vers Mokéko et Ketta prêtes à être ouvertes par la compagnie exploitante.</p></div>
+    <div class="city"><span class="st">Actif</span><h3>Brazzaville</h3><p>Taxi et bus urbains, gare centrale et gare routière reliées aux grandes lignes.</p></div>
+    <div class="city"><span class="st">Actif</span><h3>Pointe-Noire</h3><p>Arrivée des trains et autocars, taxis et bus jusqu’aux hôtels, au port et à l’aéroport.</p></div>
+  </div>
 </div></section>
 
-
-<style>
-.fleet .wrap{padding-block:72px}
-.fleet h2,.conn h2,.stn h2{font-size:clamp(30px,4vw,44px);margin-bottom:12px}
-.fleet .lead,.conn .lead,.stn .lead{color:var(--soft);max-width:66ch;margin:0 0 28px}
-.fleet .hero-img{width:100%;height:auto;border-radius:22px;display:block}
-.fg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:24px;align-items:start}
-@media(max-width:860px){.fg{grid-template-columns:minmax(0,1fr)}}
-.fg figure{margin:0;background:var(--card);border:1px solid var(--rule);border-radius:20px;overflow:hidden}
-.fg img{width:100%;height:auto;display:block}.fg figcaption{padding:14px 18px;font-size:14px;color:var(--soft)}
-.specs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:24px}
-@media(max-width:760px){.specs{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.specs div{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:16px}
-.specs b{display:block;font:700 26px 'Space Grotesk',sans-serif;color:var(--green)}.specs span{font-size:14px;color:var(--soft)}
-.credit{font-size:13px;color:var(--soft);margin:14px 0 0}
-</style>
-<section class="fleet" id="bus"><div class="wrap">
-<p class="eyebrow k">Le bus Ride</p>
-<h2>Des bus électriques articulés de 18 mètres</h2>
-<p class="lead">Sur les axes Ride Bus, des bus 100 % électriques à plancher bas, quatre portes et grande capacité, choisis parmi les constructeurs chinois éprouvés en Afrique.</p>
-<img class="hero-img" src="assets/bus-articule-electrique.jpg" alt="Deux bus articulés électriques Yutong, livrée noire et verte" width="1400" height="685" loading="lazy">
-<div class="specs">
-<div><b>18 m</b><span>articulé, plancher bas</span></div>
-<div><b>4 portes</b><span>montée par toutes les portes</span></div>
-<div><b>41 + 1</b><span>places assises, plus le poste de conduite</span></div>
-<div><b>2 PMR</b><span>emplacements fauteuil roulant</span></div>
-</div>
-<div class="fg">
-<figure><img src="assets/bus-plan-sieges.png" alt="Plan d’aménagement : 41 places assises plus une, quatre portes, deux emplacements fauteuil roulant" width="950" height="140" loading="lazy"><figcaption>Plan d’aménagement : 41 places assises, quatre portes, deux emplacements pour fauteuil roulant près des portes centrales.</figcaption></figure>
-<figure><img src="assets/bus-interieur.jpg" alt="Intérieur d’un bus électrique : barres de maintien jaunes, sièges et rideaux verts" width="1000" height="598" loading="lazy"><figcaption>Intérieur : barres et poignées jaunes très visibles, sièges rabattables, climatisation et écran d’information.</figcaption></figure>
-</div>
-<p class="credit">Photos et plan : Yutong, constructeur candidat. Modèle définitif choisi par appel d’offres.</p>
+<section class="contact"><div class="wrap">
+  <span class="eyebrow">Contact</span>
+  <h2>Vous êtes une compagnie, un hôtel ou un annonceur&nbsp;?</h2>
+  <p class="lead">Rejoignez le réseau RIDE : console exploitant, bornes taxi pour vos clients, régie publicitaire embarquée.</p>
+  <a class="btn primary" href="mailto:jmaurynn@corail-holding.com?subject=RIDE%20Mobility">Écrire à Ride Mobility</a>
 </div></section>
 
-<style>
-.conn{background:var(--navy);color:#fff}.conn .wrap{padding-block:72px}.conn .lead{color:#c9d6e4}
-.conn svg{width:100%;height:auto;display:block;background:#10203a;border-radius:20px}
-.conn svg text{font:600 15px Inter,sans-serif;fill:#e8efe9}.conn svg .s{font-weight:400;font-size:13px;fill:#9fb2c7}
-.cg2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
-@media(max-width:860px){.cg2{grid-template-columns:minmax(0,1fr)}}
-.cg2 div{background:var(--navy2);border-radius:16px;padding:18px}.cg2 h3{font-size:19px;margin-bottom:6px}.cg2 p{margin:0;font-size:14px;color:#c9d6e4}
-</style>
-<section class="conn" id="connecte"><div class="wrap">
-<p class="eyebrow">Le bus connecté</p>
-<h2>Chaque bus est relié en 5G à la salle de contrôle</h2>
-<p class="lead">Un routeur 5G industriel embarqué relie tous les équipements du bus. Les données remontent en temps réel vers la salle de contrôle Ride.</p>
-<svg viewBox="0 0 1000 470" role="img" aria-label="Schéma du bus connecté : routeur 5G embarqué relié au GNSS, aux antennes 5G, à la salle de contrôle et aux équipements du bus">
-<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8fd394"/></marker></defs>
-<g fill="none" stroke="#8fd394" stroke-width="2">
-<path d="M500 150 L500 250" stroke-dasharray="6 6" marker-end="url(#ar)" marker-start="url(#ar)"/>
-<path d="M440 100 L300 70" stroke-dasharray="6 6" marker-end="url(#ar)"/>
-<path d="M560 100 L640 100" stroke-dasharray="6 6" marker-end="url(#ar)"/>
-<path d="M740 100 L800 100" marker-end="url(#ar)"/>
-<path d="M880 130 L880 170" marker-end="url(#ar)"/>
-</g>
-<g><rect x="420" y="70" width="160" height="70" rx="14" fill="#274a72" stroke="#8fd394" stroke-width="2"/><text x="500" y="100" text-anchor="middle">Routeur 5G</text><text x="500" y="122" text-anchor="middle" class="s">embarqué, double SIM</text></g>
-<g><circle cx="270" cy="62" r="26" fill="#1d3250" stroke="#8fd394" stroke-width="2"/><path d="M258 62h24M270 50v24" stroke="#8fd394" stroke-width="2"/><text x="270" y="112" text-anchor="middle">GNSS</text><text x="270" y="130" text-anchor="middle" class="s">position du bus</text></g>
-<g><path d="M690 72 L676 128 M690 72 L704 128 M681 110 H699" stroke="#8fd394" stroke-width="2.5" fill="none"/><circle cx="690" cy="66" r="6" fill="#8fd394"/><text x="690" y="150" text-anchor="middle">Réseau 5G / 4G</text></g>
-<g><rect x="800" y="70" width="160" height="60" rx="14" fill="#1d3250" stroke="#8fd394" stroke-width="2"/><text x="880" y="98" text-anchor="middle">Internet</text><text x="880" y="116" text-anchor="middle" class="s">liaison chiffrée</text></g>
-<g><rect x="790" y="175" width="180" height="70" rx="14" fill="#3f8a44"/><text x="880" y="204" text-anchor="middle">Salle de contrôle</text><text x="880" y="224" text-anchor="middle" class="s" style="fill:#e3f3e4">régulation, alertes, recettes</text></g>
-<g><rect x="790" y="260" width="180" height="56" rx="14" fill="#1d3250" stroke="#8fd394" stroke-width="2"/><text x="880" y="285" text-anchor="middle">Gestion à distance</text><text x="880" y="303" text-anchor="middle" class="s">mises à jour des routeurs</text></g>
-<path d="M880 245 V260" stroke="#8fd394" stroke-width="2"/>
-<g fill="none" stroke="#5f7ea3" stroke-width="2.5"><rect x="40" y="260" width="700" height="150" rx="30"/><path d="M40 330 H740"/><circle cx="150" cy="420" r="26"/><circle cx="560" cy="420" r="26"/><path d="M330 260 V410 M350 260 V410"/></g>
-<g>
-<rect x="70" y="285" width="120" height="34" rx="8" fill="#274a72"/><text x="130" y="307" text-anchor="middle" style="font-size:13px">Écran conducteur</text>
-<rect x="210" y="285" width="105" height="34" rx="8" fill="#274a72"/><text x="262" y="307" text-anchor="middle" style="font-size:13px">Valideurs</text>
-<rect x="420" y="285" width="160" height="34" rx="8" fill="#3f8a44"/><text x="500" y="307" text-anchor="middle" style="font-size:13px">Compteur voyageurs</text>
-<rect x="600" y="285" width="120" height="34" rx="8" fill="#274a72"/><text x="660" y="307" text-anchor="middle" style="font-size:13px">Caméras</text>
-<rect x="160" y="345" width="160" height="34" rx="8" fill="#274a72"/><text x="240" y="367" text-anchor="middle" style="font-size:13px">Écrans voyageurs</text>
-<rect x="400" y="345" width="200" height="34" rx="8" fill="#274a72"/><text x="500" y="367" text-anchor="middle" style="font-size:13px">Information voyageurs</text>
-<rect x="620" y="345" width="100" height="34" rx="8" fill="#274a72"/><text x="670" y="367" text-anchor="middle" style="font-size:13px">Batterie</text>
-</g>
-<text x="40" y="250" class="s">Bus Ride Bus · réseau embarqué</text>
-</svg>
-<div class="cg2">
-<div><h3>Suivi et régulation</h3><p>Position GNSS, avance ou retard et état de la batterie remontent chaque seconde à la salle de contrôle.</p></div>
-<div><h3>Information à bord</h3><p>Écrans et tablettes : prochain arrêt, correspondances, info trafic et annonces de la régie.</p></div>
-<div><h3>Comptage et sécurité</h3><p>Compteurs aux portes, caméras et bouton SOS : fréquentation mesurée, incidents traités en direct.</p></div>
-</div>
-</div></section>
-
-<style>
-.stn .wrap{padding-block:72px}
-.stn svg{width:100%;height:auto;display:block;background:var(--card);border:1px solid var(--rule);border-radius:20px}
-.stn svg text{font:600 14px Inter,sans-serif;fill:var(--ink)}
-.sg2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
-@media(max-width:860px){.sg2{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.sg2{grid-template-columns:minmax(0,1fr)}}
-.sg2 div{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:16px}.sg2 h3{font-size:18px;margin-bottom:6px}.sg2 p{margin:0;font-size:14px;color:var(--soft)}
-</style>
-<section class="stn" id="stations"><div class="wrap">
-<p class="eyebrow k">Les stations</p>
-<h2>Des stations fermées, au niveau du plancher du bus</h2>
-<p class="lead">Quai central entre les deux voies réservées, portes palières face aux portes du bus, accès par passerelle ou passage piéton protégé. Le voyageur valide avant de monter : l’embarquement se fait en quelques secondes.</p>
-<svg viewBox="0 0 1000 420" role="img" aria-label="Coupe de principe d’une station Ride Bus : quai central fermé, auvent solaire, passerelle d’accès, kiosque et portillons">
-<path d="M0 360 H1000" stroke="#9aa59b" stroke-width="3"/>
-<rect x="0" y="360" width="1000" height="60" fill="#d9dfd8"/>
-<rect x="250" y="310" width="500" height="50" fill="#b9c6d6"/><text x="500" y="342" text-anchor="middle">Quai à niveau du plancher (+ 0,90 m)</text>
-<rect x="30" y="250" width="200" height="110" rx="20" fill="#3f9446"/><text x="130" y="310" text-anchor="middle" style="fill:#fff">Bus · voie réservée</text>
-<rect x="770" y="250" width="200" height="110" rx="20" fill="#274a72"/><text x="870" y="310" text-anchor="middle" style="fill:#fff">Bus · voie réservée</text>
-<path d="M240 150 Q500 70 760 150" fill="none" stroke="#14243a" stroke-width="6"/>
-<path d="M300 132 L700 132" stroke="#e0a24a" stroke-width="10" stroke-dasharray="40 8"/><text x="500" y="168" text-anchor="middle">Auvent avec panneaux solaires (Corail Energy)</text>
-<g stroke="#14243a" stroke-width="3"><path d="M260 150 V310 M740 150 V310"/></g>
-<g fill="#8fd394" opacity=".55"><rect x="262" y="180" width="18" height="130"/><rect x="720" y="180" width="18" height="130"/></g>
-<text x="290" y="230">Portes palières</text>
-<rect x="420" y="220" width="60" height="90" rx="8" fill="#14243a"/><rect x="430" y="232" width="40" height="34" rx="4" fill="#8fd394"/><text x="450" y="295" text-anchor="middle" style="fill:#fff;font-size:12px">Kiosque</text>
-<g fill="#274a72"><rect x="530" y="270" width="14" height="40"/><rect x="560" y="270" width="14" height="40"/><rect x="590" y="270" width="14" height="40"/></g><text x="568" y="260" text-anchor="middle">Portillons</text>
-<rect x="640" y="215" width="70" height="30" rx="6" fill="#14243a"/><text x="675" y="235" text-anchor="middle" style="fill:#8fd394;font-size:13px">L10 · 3 min</text><text x="675" y="207" text-anchor="middle">Écran</text>
-
-<g stroke="#14243a" stroke-width="3" fill="none"><path d="M500 30 H980"/><path d="M500 30 L500 108"/><path d="M490 50 H510 M490 70 H510 M490 90 H510"/></g>
-<text x="760" y="22" text-anchor="middle">Passerelle piétonne et ascenseur vers les trottoirs</text>
-</svg>
-<div class="sg2">
-<div><h3>Accès sûr</h3><p>Passerelle avec escaliers et ascenseur, ou passage piéton protégé par feux.</p></div>
-<div><h3>Vente avant l’embarquement</h3><p>Kiosque et portillons : on valide sur le quai, jamais à bord.</p></div>
-<div><h3>Information en direct</h3><p>Écrans des prochains passages et annonces sonores, pilotés par la salle de contrôle.</p></div>
-<div><h3>Énergie et confort</h3><p>Auvent solaire, ventilation naturelle, végétalisation et éclairage LED.</p></div>
-</div>
-</div></section>
-
-<style>
-.cities{background:linear-gradient(120deg,#3f8a44,#274a72);color:#fff}
-.cities .wrap{padding-block:64px}
-.cities h2{font-size:clamp(30px,4vw,44px);margin-bottom:28px}
-.cg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-@media(max-width:860px){.cg{grid-template-columns:minmax(0,1fr)}}
-.city{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:20px;padding:26px}
-.bzvw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:28px;align-items:center;margin-top:28px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);border-radius:20px;padding:24px}@media(max-width:860px){.bzvw{grid-template-columns:minmax(0,1fr)}}.bzv{width:100%;height:auto;max-height:620px;display:block;background:#eef2ec;border-radius:14px}.bzv .an{font:600 22px Inter,sans-serif;fill:#14243a;text-anchor:middle}.bzv .ar{font:400 17px Inter,sans-serif;fill:#4b5850;text-anchor:middle}.bzv .riv{font:italic 600 22px Inter,sans-serif;fill:#2c5a86}.bzvw h3{font-size:28px;margin-bottom:10px}.bzvw p{color:#eef4ef;margin:0 0 10px}.city small{font-weight:600;color:var(--sky)}.city h3{font-size:30px;margin:6px 0 10px}.city p{margin:0;color:#eef4ef}
-</style>
-<section class="cities" id="villes"><div class="wrap">
-<h2>Ouesso d’abord, puis Brazzaville et Pointe-Noire</h2>
-<div class="cg">
-<div class="city"><small>Ville pilote</small><h3>Ouesso</h3><p>Deux lignes Ride Bus sur la RN2 : Port d’ATC – Mokéko et Aéroport – Ketta, avec taxis en rabattement et navette fluviale depuis l’embarcadère.</p></div>
-<div class="city"><small>Capitale</small><h3>Brazzaville</h3><p>Un réseau de lignes hiérarchisé, conçu selon les standards de ligne RATP / IDFM.</p></div>
-<div class="city"><small>Ville portuaire</small><h3>Pointe-Noire</h3><p>Des stations côtières et intérieures, pour desservir le port et le front de mer.</p></div>
-</div>
-<div class="bzvw">
-<div><small style="font-weight:600;color:var(--sky)">Brazzaville</small><h3>Neuf arrondissements à relier</h3>
-<p>De Madibou au sud à Djiri au nord, l’étude de conception des lignes dessinera les axes Ride Bus qui traversent les neuf arrondissements, avec rabattement des opérateurs existants et un corridor réservé au futur tram.</p>
-<p style="font-size:13px;color:#d8e6da">Limites : commune de Brazzaville et arrondissements, © contributeurs OpenStreetMap (ODbL), relation 16370691.</p></div>
-<svg class="bzv" viewBox="0 0 940 1418" role="img" aria-label="Carte des neuf arrondissements de Brazzaville"><path d="M434 1061L433 1066L432 1068L430 1068L427 1069L423 1071L421 1073L420 1075L420 1077L409 1092L439 1093L492 1091L505 1047L506 1044L504 1041L504 1039L504 1038L504 1037L505 1036L506 1035L506 1034L506 1033L508 1031L509 1030L509 1029L510 1029L511 1028L513 1028L514 1028L514 1027L515 1026L516 1026L517 1025L518 1024L519 1023L522 1019L524 1016L526 1013L527 1012L527 1010L528 1007L529 1005L530 1000L532 994L533 987L534 986L534 985L535 983L536 982L537 979L539 978L539 977L540 975L542 972L543 969L541 968L537 967L538 959L538 957L539 955L534 954L532 954L531 953L545 945L556 939L563 935L568 932L568 929L568 923L567 916L567 912L568 912L568 907L567 902L567 898L566 891L565 886L565 883L566 880L567 875L569 873L573 868L577 862L580 859L581 857L581 854L578 848L576 840L575 837L569 839L559 843L554 844L549 846L547 847L544 847L539 848L534 848L527 847L521 846L517 844L512 842L508 839L504 836L502 835L501 835L499 834L497 834L496 838L495 840L495 842L494 843L493 846L491 847L490 849L489 852L488 854L488 856L488 857L487 859L487 860L486 862L485 865L483 867L483 869L483 870L481 870L480 871L479 874L479 875L478 876L477 880L476 881L476 883L475 885L475 886L475 889L475 890L475 895L476 896L476 897L476 899L474 903L473 905L474 907L473 908L475 911L474 913L473 916L473 918L472 919L472 923L472 923L471 926L471 928L465 923L463 921L461 920L459 920L455 920L451 920L449 920L446 919L446 917L445 916L444 913L443 912L438 907L434 903L423 895L420 893L418 893L417 893L414 893L408 893L401 894L394 895L391 896L378 901L374 904L373 905L371 906L369 906L364 906L362 912L362 916L365 920L368 924L370 927L371 932L370 936L366 940L363 943L358 945L354 948L348 951L339 955L336 957L336 960L338 963L341 964L345 964L358 961L365 961L368 963L371 966L371 969L370 976L367 979L355 984L339 989L337 990L334 992L334 997L336 1004L340 1009L347 1014L348 1014L358 1015L362 1014L369 1015L373 1014L382 1009L385 1005L386 997L391 988L393 982L394 977L392 966L388 958L390 955L393 953L395 952L399 953L404 956L409 957L413 958L419 961L423 964L425 966L426 968L426 972L425 974L422 979L419 979L415 979L411 980L410 983L410 990L414 997L421 1005L425 1005L429 1005L435 1007L438 1009L441 1012L446 1015L449 1019L455 1026L458 1028L459 1030L459 1032L457 1034L454 1036L454 1038L455 1042L456 1043L455 1045L455 1047L451 1050L450 1050L449 1052L448 1054L446 1055L445 1056L443 1055L442 1054L441 1053L439 1053L436 1055L435 1057L434 1061Z" fill="#cfe5cf" stroke="#ffffff" stroke-width="2" fill-rule="evenodd"/><path d="M595 1065L572 1074L554 1079L511 1088L492 1091L505 1047L506 1044L504 1041L504 1039L504 1038L504 1037L505 1036L506 1035L506 1034L506 1033L508 1031L509 1030L509 1029L510 1029L511 1028L513 1028L514 1028L514 1027L515 1026L516 1026L517 1025L518 1024L519 1023L522 1019L524 1016L526 1013L527 1012L527 1010L528 1007L529 1005L530 1000L532 994L533 987L534 986L534 985L535 983L536 982L537 979L539 978L539 977L540 975L542 972L543 969L541 968L537 967L538 959L538 957L539 955L534 954L532 954L531 953L545 945L556 939L563 935L568 932L568 929L568 923L567 916L567 912L568 912L568 907L567 902L567 898L566 891L565 886L565 883L566 880L567 875L569 873L573 868L577 862L580 859L581 857L583 860L584 865L586 870L587 874L588 876L591 880L592 882L597 889L603 896L607 896L615 896L618 896L620 896L623 897L629 898L635 900L642 901L647 902L648 902L649 903L654 907L660 910L660 912L660 913L662 915L662 916L662 918L662 920L664 922L665 923L666 924L695 970L681 984L661 1000L604 1060L595 1065Z" fill="#bcd8ee" stroke="#ffffff" stroke-width="2" fill-rule="evenodd"/><path d="M660 913L662 915L662 916L662 918L662 920L664 922L665 923L666 924L695 970L719 962L756 947L798 871L811 840L798 836L794 836L790 835L789 836L784 839L781 841L779 838L776 832L772 826L769 820L768 817L765 813L764 812L763 811L758 809L753 807L751 807L746 802L739 795L735 791L732 789L728 785L725 782L724 781L721 778L719 775L716 778L711 782L705 786L697 792L689 798L682 803L675 808L669 813L663 818L659 821L654 819L652 818L647 817L645 817L642 816L639 816L637 816L635 817L633 817L631 818L628 818L614 830L606 836L595 846L581 857L583 860L584 865L586 870L587 874L588 876L591 880L592 882L597 889L603 896L607 896L615 896L618 896L620 896L623 897L629 898L635 900L642 901L647 902L648 902L649 903L654 907L660 910L660 912L660 913Z" fill="#e5dcc0" stroke="#ffffff" stroke-width="2" fill-rule="evenodd"/><path d="M719 775L716 778L711 782L705 786L697 792L689 798L682 803L675 808L669 813L663 818L659 821L654 819L652 818L647 817L645 817L642 816L639 816L637 816L635 817L633 817L631 818L628 818L614 830L606 836L595 846L581 857L581 854L578 848L576 840L575 837L569 839L559 843L554 844L549 846L547 847L544 847L539 848L534 848L527 847L521 846L517 844L512 842L508 839L504 836L502 835L501 835L499 834L497 834L497 832L497 830L498 828L497 826L495 824L495 821L491 817L490 816L489 814L489 812L488 809L488 807L488 806L488 803L489 800L489 798L491 795L491 792L492 789L492 787L492 785L491 783L490 782L491 780L490 778L490 777L491 776L492 776L494 775L496 775L498 775L501 774L502 774L503 774L505 773L507 771L510 770L511 769L512 768L514 768L516 768L518 767L519 766L520 765L521 764L522 764L523 763L523 761L524 760L530 755L531 754L533 752L534 749L535 749L535 747L535 743L536 742L537 740L539 739L541 740L545 741L549 742L553 739L558 734L564 729L569 725L575 720L582 714L587 720L592 726L596 731L598 729L602 726L605 724L608 722L612 717L616 715L617 714L616 712L613 707L611 704L609 700L606 694L603 689L601 685L600 684L599 683L597 682L594 680L591 677L593 675L597 672L603 667L607 664L612 660L616 656L618 654L617 652L617 651L618 648L618 646L618 644L618 641L618 640L617 636L616 634L615 631L614 629L613 626L611 624L609 623L611 622L615 621L616 620L618 621L618 621L618 619L618 615L615 611L614 609L614 607L614 605L616 606L617 607L618 608L619 608L620 609L622 609L624 609L625 610L626 610L627 611L626 613L627 614L631 618L632 619L633 622L634 623L635 625L635 627L636 630L638 630L640 634L643 635L645 636L645 637L645 638L646 640L646 641L647 641L650 641L652 640L654 640L655 640L657 640L657 641L658 641L659 642L659 644L659 647L658 647L658 649L658 652L658 655L658 659L658 661L656 661L656 664L656 670L656 677L656 684L657 689L657 696L659 699L662 702L664 705L666 708L669 711L671 714L674 718L676 720L678 722L680 725L682 728L685 731L687 733L689 736L691 740L693 742L696 745L699 749L701 751L703 754L706 757L707 759L708 761L710 763L712 765L715 769L719 774L719 775Z" fill="#d6cfe8" stroke="#ffffff" stroke-width="2" fill-rule="evenodd"/><path d="M661 603L660 604L659 606L658 607L657 608L657 609L656 611L654 613L653 614L652 614L651 615L649 616L647 618L646 620L645 621L643 622L642 624L642 626L641 628L642 630L641 630L642 632L643 633L644 634L645 635L645 637L645 638L646 640L646 641L647 641L650 641L652 640L654 640L655 640L657 640L657 641L658 641L659 642L659 644L659 647L658 647L658 649L658 652L658 655L658 659L658 661L656 661L656 664L656 670L656 677L656 684L657 689L657 696L659 699L662 702L664 705L666 708L669 711L671 714L674 718L676 720L678 722L680 725L682 728L685 731L687 733L689 736L691 740L693 742L696 745L699 749L701 751L703 754L706 757L707 759L708 761L710 763L712 765L715 769L719 774L719 775L721 778L724 781L725 782L728 785L732 789L735 791L739 795L746 802L751 807L753 807L758 809L763 811L764 812L765 813L768 817L769 820L772 826L776 832L779 838L781 841L784 839L789 836L790 835L791 834L791 833L793 827L795 821L796 813L797 811L797 804L796 800L795 795L794 793L792 790L790 787L790 786L789 784L789 781L790 779L790 776L792 772L795 765L797 760L798 758L798 755L794 749L793 747L790 742L787 738L783 733L780 729L777 724L773 719L770 714L768 711L767 710L765 709L764 708L762 708L761 708L757 708L755 708L753 708L752 708L750 707L747 706L746 706L743 704L739 701L733 698L727 693L722 689L718 686L714 684L711 682L709 680L706 678L703 677L699 675L697 674L696 674L695 673L694 671L693 668L693 666L691 662L690 659L689 656L689 654L689 651L688 646L687 644L687 642L685 639L683 635L681 630L679 626L676 622L673 618L669 611L669 610L668 609L667 608L665 606L664 605L661 603Z" fill="#c7e3dc" stroke="#ffffff" stroke-width="2" fill-rule="evenodd"/><path d="M870 536L828 516L827 517L826 516L825 516L823 514L821 512L818 508L816 507L816 506L813 504L809 500L807 498L804 495L802 493L798 492L797 490L794 487L789 482L785 478L782 475L778 471L774 468L770 464L765 461L763 458L759 454L758 453L757 451L755 450L731 427L674 418L671 422L671 423L669 426L668 430L667 433L666 436L666 438L667 439L666 440L667 442L667 444L666 445L666 447L665 449L666 450L666 454L665 458L664 459L661 462L659 463L654 464L652 463L648 466L647 468L645 470L645 473L642 475L639 476L639 478L640 483L639 486L635 487L633 489L633 490L632 492L631 493L632 497L633 499L632 503L633 505L633 508L634 510L635 512L636 512L636 513L637 514L638 516L638 517L639 521L641 523L643 523L643 525L644 526L646 528L647 528L646 529L646 532L646 535L648 536L646 538L646 540L647 541L647 542L648 545L648 547L648 549L649 549L649 552L649 553L650 555L651 556L652 556L653 558L652 562L653 563L654 563L654 565L654 566L653 567L654 568L653 570L653 571L653 573L655 575L656 577L656 578L658 579L659 580L659 581L661 582L663 582L663 583L663 586L664 587L665 589L665 591L665 593L664 595L664 596L663 598L662 599L662 600L662 602L664 605L665 606L667 608L668 609L669 610L669 611L673 618L676 622L679 626L681 630L683 635L685 639L687 642L687 644L688 646L689 651L689 654L689 656L690 659L691 662L693 666L693 668L694 671L695 673L696 674L697 674L699 675L703 677L706 678L709 680L711 682L714 684L718 686L722 689L727 693L733 698L739 701L743 704L746 706L747 706L750 707L752 708L753 708L755 708L757 708L761 708L762 708L764 708L765 709L767 710L768 711L770 714L773 719L777 724L780 729L783 733L787 738L790 742L793 747L794 749L798 755L798 758L797 760L795 765L792 772L790 776L790 779L789 781L789 784L790 786L790 787L792 790L794 793L795 795L796 800L797 804L797 811L796 813L795 821L793 827L791 833L791 834L790 835L794 836L798 836L811 840L831 791L855 756L887 712L893 683L883 643L868 609L859 577L865 546L870 536Z" fill="#ecd3c8" stroke="#ffffff" stroke-width="2" fill-rule="evenodd"/><path d="M481 510L482 512L482 514L481 514L481 515L481 516L481 518L482 519L482 520L484 521L485 521L487 522L489 524L490 524L492 526L494 527L496 528L498 529L497 531L498 533L498 534L499 534L500 535L502 534L502 536L502 537L503 538L503 539L504 540L505 540L507 540L508 541L509 542L509 544L511 545L513 546L515 546L517 546L518 546L518 547L519 548L521 549L523 549L525 549L526 549L527 550L528 549L530 549L531 549L532 548L534 550L539 551L540 553L540 555L540 556L541 557L543 558L544 558L546 560L547 563L551 565L553 566L554 568L554 569L554 571L555 572L556 573L557 575L558 576L559 576L561 576L563 578L565 580L567 582L568 581L570 581L571 583L573 584L574 584L575 586L579 588L583 589L584 591L586 592L589 594L590 594L591 595L594 596L595 596L596 594L599 593L600 594L605 595L605 597L606 599L609 601L610 602L611 603L612 604L613 604L614 605L614 607L614 609L615 611L618 615L618 619L619 620L618 621L616 620L615 621L611 622L609 623L611 624L613 626L614 629L615 631L616 634L617 636L618 640L618 641L618 644L618 646L618 648L617 651L617 652L618 654L616 656L612 660L607 664L603 667L597 672L593 675L591 677L594 680L597 682L599 683L600 684L601 685L603 689L606 694L609 700L611 704L613 707L616 712L617 714L616 715L612 717L608 722L605 724L602 726L598 729L596 731L592 726L587 720L582 714L575 720L569 725L564 729L558 734L553 739L549 742L545 741L541 740L539 739L537 739L536 742L535 743L535 747L535 749L534 749L533 752L531 754L531 755L524 760L523 761L523 763L522 764L521 764L520 765L519 766L518 767L516 768L514 768L512 768L511 769L510 770L507 771L505 773L503 774L502 774L501 774L499 775L496 775L494 775L492 776L491 776L490 777L490 778L491 780L490 782L491 783L492 785L492 787L492 789L491 792L491 794L489 798L489 800L488 803L488 805L488 807L488 809L488 812L489 814L490 816L491 817L495 821L495 824L497 826L498 828L497 830L497 832L497 834L496 838L495 840L495 842L494 843L493 846L491 847L490 849L489 852L488 854L488 856L488 857L487 859L487 860L486 862L485 865L483 867L483 869L483 870L481 870L480 871L479 874L479 875L478 876L477 880L476 881L476 883L475 885L475 886L475 889L475 890L475 895L476 896L476 897L476 899L474 903L473 905L474 907L473 908L475 911L474 913L473 916L473 918L472 919L472 923L472 923L471 926L471 928L465 923L463 921L461 920L459 920L455 920L451 920L449 920L446 919L446 917L445 916L444 913L443 912L438 907L434 903L423 895L420 893L418 893L417 893L414 893L408 893L401 894L394 895L391 896L378 901L374 904L373 905L371 906L369 906L364 906L365 900L365 895L366 891L368 883L369 875L370 868L370 864L368 861L364 859L350 857L346 856L344 854L338 848L335 843L334 834L333 828L332 821L330 812L330 806L329 803L327 802L324 801L321 801L315 807L308 812L301 815L295 816L286 815L282 814L280 812L282 809L287 805L292 801L295 797L300 786L302 782L302 777L299 772L291 764L287 758L283 755L281 756L279 758L277 762L271 766L261 768L253 770L246 772L241 773L238 773L236 771L233 767L232 763L230 759L227 755L220 750L216 745L212 738L208 734L204 730L200 727L197 727L195 729L191 734L187 739L181 747L179 749L176 751L172 752L169 752L165 751L162 750L159 750L156 752L152 754L146 754L142 752L138 744L135 739L134 735L134 732L134 730L136 728L139 725L143 722L146 719L149 714L150 707L151 701L151 697L150 694L149 693L149 690L150 689L149 686L148 685L149 684L148 681L149 680L150 679L151 677L154 676L156 675L159 675L161 675L162 675L162 673L163 672L165 671L165 669L166 667L167 666L168 664L168 662L169 661L168 659L170 656L173 653L174 651L174 650L174 647L174 644L175 643L177 643L178 642L179 641L180 640L182 638L182 636L185 634L186 631L187 630L187 627L188 624L190 624L191 623L191 622L191 620L192 619L192 618L194 618L196 618L195 617L196 616L197 616L198 615L199 612L200 610L200 608L200 607L200 605L202 604L203 604L203 602L204 600L206 598L207 595L208 594L209 592L208 590L208 589L207 588L207 586L206 585L206 582L206 581L205 580L206 577L208 574L208 572L209 571L211 569L210 568L210 568L209 566L208 564L209 563L209 563L210 561L212 559L213 558L214 556L216 556L218 555L219 554L220 552L221 551L222 551L223 549L223 547L223 545L222 543L221 541L221 540L219 539L217 538L216 537L215 536L214 535L213 534L212 530L212 529L213 529L214 527L214 525L213 524L212 523L211 522L210 521L208 519L207 518L206 517L203 516L201 516L199 515L198 514L197 513L196 512L196 511L197 509L196 508L196 506L195 505L194 505L192 504L192 502L192 501L192 499L192 498L190 498L189 498L189 496L189 495L187 494L186 493L186 491L187 490L187 488L186 487L187 485L186 484L186 483L186 482L186 480L185 479L186 477L186 475L185 474L186 472L187 471L187 470L186 468L185 468L186 465L186 464L187 431L494 285L495 288L496 290L496 292L497 295L499 298L500 301L502 302L502 304L503 305L503 306L502 310L502 311L500 313L500 314L499 315L498 316L497 317L496 320L495 322L496 324L495 325L495 327L496 329L497 331L497 333L498 334L500 335L500 338L501 340L500 341L501 343L503 344L503 345L505 348L505 351L505 353L506 355L506 357L504 359L504 362L503 364L505 366L506 368L509 370L512 371L514 371L515 370L517 369L518 369L520 370L521 370L522 368L524 366L525 366L528 365L529 365L531 365L533 364L535 363L537 363L538 365L540 365L541 367L543 366L545 366L547 367L548 370L548 371L547 372L547 375L547 377L549 378L549 380L551 382L552 384L555 386L555 389L555 389L555 391L556 393L554 393L555 395L553 397L553 399L553 401L552 402L552 404L552 405L552 407L553 408L555 410L554 411L554 413L554 416L553 416L552 417L553 418L552 420L552 422L551 425L550 426L549 428L548 430L546 434L544 435L541 437L540 438L539 439L538 440L537 442L536 442L536 443L533 445L532 445L531 446L530 447L529 447L527 448L526 450L524 450L523 454L523 455L522 456L520 456L519 458L517 458L516 459L515 459L512 460L511 461L509 463L507 462L506 463L504 464L501 466L498 467L498 468L496 469L494 469L492 470L490 471L487 472L484 473L483 473L481 474L481 476L481 477L480 479L479 479L479 483L478 484L477 485L476 486L477 487L478 488L478 489L478 491L478 492L479 495L479 497L480 499L481 499L481 501L482 503L481 505L482 508L482 509L481 510Z" fill="#d9e6bf" stroke="#ffffff" stroke-width="2" fill-rule="evenodd"/><path d="M146 754L152 754L156 752L159 750L162 750L165 751L169 752L172 752L176 751L179 749L181 747L187 739L191 734L195 729L197 727L200 727L204 730L208 734L212 738L216 745L220 750L227 755L230 759L232 763L233 767L236 771L238 773L241 773L246 772L253 770L261 768L271 766L277 762L279 758L281 756L283 755L287 758L291 764L299 772L302 777L302 782L300 786L295 797L292 801L287 805L282 809L280 812L282 814L286 815L295 816L301 815L308 812L315 807L321 801L324 801L327 802L329 803L330 806L330 812L332 821L333 828L334 834L335 843L338 848L344 854L346 856L350 857L364 859L368 861L370 864L370 868L369 875L368 883L366 891L365 895L365 900L364 906L362 912L362 916L365 920L368 924L370 927L371 932L370 936L366 940L363 943L358 945L354 948L348 951L339 955L336 957L336 960L338 963L341 964L345 964L358 961L365 961L368 963L371 966L371 969L370 976L367 979L355 984L339 989L337 990L334 992L334 997L336 1004L340 1009L347 1014L348 1014L358 1015L362 1014L369 1015L373 1014L382 1009L385 1005L386 997L391 988L393 982L394 977L392 966L388 958L390 955L393 953L395 952L399 953L404 956L409 957L413 958L419 961L423 964L425 966L426 968L426 972L425 974L422 979L419 979L415 979L411 980L410 983L410 990L414 997L421 1005L425 1005L429 1005L435 1007L438 1009L441 1012L446 1015L449 1019L455 1026L458 1028L459 1030L459 1032L457 1034L454 1036L454 1038L455 1042L456 1043L455 1045L455 1047L451 1050L450 1050L449 1052L448 1054L446 1055L445 1056L443 1055L442 1054L441 1053L439 1053L436 1055L435 1057L434 1061L433 1066L432 1068L430 1068L427 1069L423 1071L421 1073L420 1075L420 1077L409 1092L388 1091L367 1097L350 1110L329 1116L308 1120L296 1129L268 1165L255 1183L246 1197L237 1221L235 1232L237 1243L241 1254L241 1267L236 1282L211 1313L202 1326L198 1339L198 1361L197 1384L195 1398L169 1389L153 1377L146 1373L141 1372L129 1371L123 1370L120 1369L117 1368L115 1365L114 1364L113 1363L113 1362L112 1361L111 1360L110 1360L109 1359L108 1356L108 1355L107 1356L106 1356L104 1356L103 1354L102 1352L101 1352L100 1353L100 1354L99 1355L98 1356L98 1354L96 1353L96 1355L94 1355L92 1354L90 1355L89 1353L90 1352L90 1351L90 1349L89 1348L88 1348L88 1347L87 1346L87 1345L86 1345L86 1344L87 1343L86 1342L85 1341L84 1340L85 1339L84 1339L83 1338L83 1336L83 1335L82 1335L81 1334L82 1333L81 1332L82 1330L82 1329L83 1327L83 1327L84 1326L85 1325L85 1323L85 1322L85 1321L84 1320L82 1320L81 1321L80 1322L79 1322L78 1321L77 1321L75 1321L75 1320L75 1318L77 1316L77 1315L77 1314L76 1312L75 1312L75 1311L75 1310L75 1308L76 1309L78 1309L79 1308L80 1308L81 1307L81 1305L80 1304L80 1303L79 1300L79 1299L79 1297L79 1296L79 1294L79 1292L81 1292L82 1291L82 1290L83 1290L84 1289L85 1288L84 1285L84 1283L85 1283L87 1282L88 1280L89 1278L90 1277L90 1276L89 1275L89 1274L90 1272L90 1271L90 1270L91 1268L92 1269L93 1268L93 1267L92 1266L92 1264L91 1264L91 1262L90 1262L89 1261L89 1260L89 1258L87 1257L86 1257L87 1256L88 1255L89 1253L91 1252L91 1251L92 1249L92 1247L92 1246L90 1244L90 1242L89 1241L89 1240L89 1237L90 1237L90 1234L90 1233L89 1231L90 1230L90 1229L91 1227L91 1226L90 1223L90 1221L91 1220L91 1219L91 1217L91 1216L90 1214L90 1214L88 1214L89 1212L88 1210L88 1209L89 1208L89 1207L88 1206L88 1204L88 1202L87 1201L87 1200L87 1198L88 1197L89 1197L88 1195L87 1195L86 1194L87 1192L86 1192L85 1193L84 1192L85 1191L85 1190L85 1188L86 1188L86 1186L88 1186L89 1185L91 1184L92 1183L93 1183L94 1182L96 1180L96 1179L96 1177L96 1176L95 1175L95 1175L94 1173L94 1170L93 1170L92 1169L90 1167L89 1165L88 1163L88 1160L86 1160L86 1158L85 1157L86 1156L86 1154L87 1153L87 1151L84 1151L81 1149L79 1148L77 1148L76 1148L74 1148L72 1148L70 1146L70 1145L68 1144L66 1145L65 1144L63 1144L62 1143L60 1142L58 1141L55 1140L51 1138L49 1136L49 1078L49 1077L49 1075L47 1072L45 1070L44 1068L43 1067L43 1066L42 1065L39 1061L38 1057L38 1056L37 1052L38 1051L39 1047L38 1042L37 1037L37 1030L36 1026L37 1023L39 1018L40 1016L43 1011L44 1009L44 1007L43 1003L33 997L28 988L20 968L26 957L31 943L20 908L24 890L38 879L42 868L55 850L64 836L66 834L70 830L71 828L75 827L79 825L84 825L87 823L90 823L94 823L97 822L99 821L102 820L104 819L104 818L106 816L107 815L109 810L110 806L111 805L113 804L115 803L116 801L120 798L120 797L121 796L124 795L126 795L128 793L129 790L131 789L130 786L132 784L136 781L137 778L139 774L142 770L144 766L144 762L145 760L146 759L146 755L146 754Z" fill="#c9d3e6" stroke="#ffffff" stroke-width="2" fill-rule="evenodd"/><path d="M920 391L916 425L920 442L918 457L894 485L882 512L870 536L828 516L827 517L826 516L825 516L823 514L821 512L818 508L816 507L816 506L813 504L809 500L807 498L804 495L802 493L798 492L797 490L794 487L789 482L785 478L782 475L778 471L774 468L770 464L765 461L763 458L759 454L758 453L757 451L755 450L731 427L674 418L671 422L671 423L669 426L668 430L667 433L666 436L666 438L667 439L666 440L667 442L667 444L666 445L666 447L665 449L666 450L666 454L665 458L664 459L661 462L659 463L654 464L652 463L648 466L647 468L645 470L645 473L642 475L639 476L639 478L640 483L639 486L635 487L633 489L633 490L632 492L631 493L632 497L633 499L632 503L633 505L633 508L634 510L635 512L636 512L636 513L637 514L638 516L638 517L639 521L641 523L643 523L643 525L644 526L646 528L647 528L646 529L646 532L646 535L648 536L646 538L646 540L647 541L647 542L648 545L648 547L648 549L649 549L649 552L649 553L650 555L651 556L652 556L653 558L652 562L653 563L654 563L654 565L654 566L653 567L654 568L653 570L653 571L653 573L655 575L656 577L656 578L658 579L659 580L659 581L661 582L663 582L663 583L663 586L664 587L665 589L665 591L665 593L664 595L664 596L663 598L662 599L662 600L662 602L661 603L660 604L659 606L658 607L657 608L657 609L656 611L654 613L653 614L652 614L651 615L649 616L647 618L646 620L645 621L643 622L642 624L642 626L641 628L642 630L641 630L642 632L643 633L644 634L645 635L643 635L640 634L638 630L636 630L635 627L635 626L634 623L633 622L632 619L631 618L628 614L626 613L627 611L626 610L625 610L625 609L623 609L620 609L619 608L618 608L617 607L616 606L615 605L613 604L612 604L611 603L610 602L609 601L607 599L605 597L605 595L600 594L599 593L596 594L595 596L594 596L591 595L590 594L589 594L586 592L584 591L583 589L579 588L575 586L574 584L573 584L571 583L570 581L568 581L567 582L565 580L563 578L561 576L559 576L558 576L557 575L556 574L555 572L554 571L554 570L554 568L553 567L551 565L547 563L546 560L544 558L543 558L541 557L540 556L540 555L540 553L539 551L535 550L532 548L531 549L530 549L529 549L527 550L527 549L525 549L523 549L521 549L520 548L519 548L518 546L517 546L516 546L513 546L511 545L509 544L509 542L508 541L507 540L505 540L504 540L503 539L503 538L502 537L502 536L502 534L500 535L499 534L498 534L498 533L497 531L498 529L496 528L494 527L492 526L490 524L489 524L487 522L485 521L484 521L483 520L482 519L481 518L481 517L481 515L481 514L482 514L482 512L481 512L481 510L482 509L482 508L481 505L482 504L481 501L481 499L480 499L479 497L478 496L478 493L478 492L478 489L478 488L477 487L476 486L477 485L478 484L479 483L479 479L480 479L481 477L481 476L481 474L483 473L484 473L487 472L490 471L492 470L494 469L496 469L498 468L498 467L501 466L504 464L506 463L507 462L509 463L511 461L512 460L515 459L516 459L517 458L519 458L520 456L522 456L523 455L523 454L524 450L526 450L527 448L528 448L530 447L531 446L532 445L533 445L536 443L536 442L537 442L538 440L539 439L539 438L541 437L543 435L546 434L548 430L549 428L550 426L551 425L552 422L552 420L553 418L552 417L553 416L554 416L554 413L554 411L555 410L553 408L552 407L552 405L552 404L552 402L553 401L553 399L553 397L555 395L554 393L556 393L555 391L555 389L555 389L555 386L552 384L551 382L549 380L549 378L547 377L547 375L547 372L548 371L548 370L547 367L545 366L543 366L541 367L540 365L538 365L537 363L535 363L533 364L531 365L529 365L528 365L525 366L524 366L523 368L522 369L521 370L518 369L517 369L515 370L514 371L512 371L509 370L506 368L505 366L503 364L504 362L504 359L505 358L506 355L505 353L505 351L505 348L503 345L503 344L501 343L500 341L501 340L500 338L500 335L498 334L497 333L497 331L496 329L495 327L495 325L496 324L495 322L496 320L497 317L498 316L499 315L500 314L500 313L502 311L502 310L503 307L503 305L502 304L502 302L500 301L499 298L497 295L496 292L496 290L495 288L494 285L474 242L543 148L544 146L545 144L547 142L550 140L555 132L557 128L559 127L563 125L565 123L566 121L567 120L570 120L572 118L572 115L572 114L572 111L574 110L575 109L578 106L580 106L585 104L587 102L587 99L587 97L588 95L589 94L590 93L590 91L591 90L593 89L597 87L604 85L605 83L609 81L611 79L612 78L614 77L615 77L616 77L617 77L618 78L619 79L620 80L621 80L623 80L625 81L627 81L630 82L632 80L633 78L634 75L635 74L637 73L638 70L638 66L638 64L636 63L634 64L632 63L631 63L632 60L633 59L634 58L635 57L637 55L638 52L638 51L641 47L643 45L645 44L645 42L647 43L648 44L652 45L654 45L654 44L656 43L659 44L661 44L664 46L665 45L703 20L704 21L705 21L707 21L708 22L707 24L708 26L707 27L708 28L711 28L712 27L714 27L713 29L712 30L711 32L713 33L712 35L712 37L713 39L714 40L716 41L717 42L718 42L719 44L719 45L720 44L721 44L722 46L722 47L722 48L721 49L720 50L720 51L720 52L721 52L722 53L724 54L725 54L727 54L728 55L728 56L728 58L728 60L729 60L730 61L732 60L732 62L732 64L733 64L734 64L736 65L736 67L736 68L736 69L738 69L739 69L740 70L741 71L743 71L744 71L745 72L746 73L747 73L748 72L750 71L751 72L752 73L753 74L754 73L754 72L755 72L758 71L759 71L760 72L760 73L760 75L760 77L761 78L763 76L764 77L765 77L766 77L767 78L768 79L767 79L765 79L764 80L763 81L765 81L767 81L768 81L769 81L770 82L771 83L772 83L774 81L775 82L777 82L778 82L779 83L778 84L777 85L777 87L778 88L779 88L780 89L782 90L783 90L785 89L787 88L789 87L791 89L793 90L793 91L794 93L795 95L796 97L797 98L798 98L799 99L799 101L800 102L801 105L801 106L802 107L803 108L805 110L806 111L807 111L810 112L811 113L811 113L811 115L812 116L813 118L814 119L815 121L815 123L815 125L815 126L815 127L815 128L817 129L818 130L820 130L822 131L822 132L822 133L823 134L824 136L825 138L826 138L828 138L828 139L828 140L826 141L825 140L824 141L822 141L822 143L822 144L824 144L825 143L827 144L827 144L828 146L828 147L829 148L831 149L831 149L832 150L833 151L834 151L835 152L837 152L839 151L841 151L842 151L843 152L842 153L842 154L842 156L843 156L844 157L846 158L847 157L848 157L849 157L850 159L850 160L848 161L847 161L845 161L844 162L845 163L846 163L848 164L849 165L850 164L851 164L852 165L852 166L851 169L851 170L850 172L850 173L851 174L852 174L852 176L852 177L853 178L853 177L855 176L856 177L856 179L856 180L856 182L856 183L857 184L857 185L857 186L855 188L854 189L854 191L855 191L857 191L859 191L858 193L859 196L859 196L859 197L859 199L858 199L857 199L856 198L854 198L853 199L854 200L855 201L857 201L858 202L858 205L859 206L861 205L863 206L863 206L864 207L865 208L866 208L867 207L867 206L868 205L868 207L869 209L868 210L868 211L867 212L867 213L868 214L869 215L869 216L868 217L867 218L867 219L867 221L867 221L865 222L864 222L863 222L861 221L860 221L859 222L859 224L859 226L858 227L859 228L859 229L859 232L859 233L860 234L861 235L862 236L862 237L862 238L860 238L859 237L858 237L856 237L857 239L858 239L860 241L861 242L862 243L863 244L864 245L864 247L863 248L862 248L863 250L865 249L867 249L868 249L870 250L869 252L869 253L870 253L871 253L872 253L872 255L871 256L871 258L870 259L869 259L867 260L866 260L865 259L865 257L864 257L861 256L860 255L860 258L861 260L864 262L865 263L865 265L865 266L866 267L867 267L868 265L869 264L871 265L870 267L870 268L873 270L874 271L874 272L873 273L871 273L869 274L867 273L866 272L864 272L863 273L863 274L863 276L862 278L862 280L861 282L862 283L863 283L865 283L867 283L868 285L869 285L869 283L870 281L871 280L871 282L871 284L874 287L876 288L877 288L876 290L875 291L872 294L870 294L867 293L865 292L864 293L864 296L862 298L862 299L862 300L864 302L866 302L867 302L868 301L869 303L869 304L867 303L865 303L864 304L865 305L866 307L865 309L864 309L862 309L862 311L863 311L864 312L862 313L860 314L860 316L860 317L858 319L858 321L857 324L856 328L856 330L856 331L857 332L859 333L860 334L861 336L863 339L866 339L870 339L872 339L872 340L872 341L872 342L871 343L870 343L869 345L871 347L871 350L875 350L880 353L881 354L881 356L883 357L887 358L888 358L890 358L890 360L890 362L890 363L887 365L886 366L887 368L889 369L890 372L891 373L893 374L893 375L894 377L893 379L891 381L889 382L888 383L889 385L893 385L894 388L897 388L899 387L900 385L902 385L903 385L905 387L909 390L912 391L917 391L920 391Z" fill="#e3e3c4" stroke="#ffffff" stroke-width="2" fill-rule="evenodd"/><text x="470" y="951" class="an">Makélékélé</text><text x="470" y="973" class="ar">Arr. 1</text><text x="592" y="979" class="an">Bacongo</text><text x="592" y="1001" class="ar">Arr. 2</text><text x="702" y="865" class="an">Poto-Poto</text><text x="702" y="887" class="ar">Arr. 3</text><text x="604" y="756" class="an">Moungali</text><text x="604" y="778" class="ar">Arr. 4</text><text x="725" y="722" class="an">Ouenze</text><text x="725" y="744" class="ar">Arr. 5</text><text x="767" y="594" class="an">Talangaï</text><text x="767" y="616" class="ar">Arr. 6</text><text x="384" y="596" class="an">Mfilou</text><text x="384" y="618" class="ar">Arr. 7</text><text x="201" y="1022" class="an">Madibou</text><text x="201" y="1044" class="ar">Arr. 8</text><text x="686" y="305" class="an">Djiri</text><text x="686" y="327" class="ar">Arr. 9</text><text x="900" y="760" class="riv" text-anchor="end">Fleuve Congo</text><g transform="translate(30,1384)"><rect width="87" height="8" fill="#14243a"/><text x="0" y="-10" class="ar" style="text-anchor:start">2 km</text></g></svg>
-</div>
-</div></section>
-
-<style>
-.app .wrap{padding-block:72px}
-.app .intro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;margin-bottom:32px}
-@media(max-width:860px){.app .intro{grid-template-columns:minmax(0,1fr)}}
-.app h2{font-size:clamp(30px,4vw,44px);margin-bottom:14px}.app p{color:var(--soft);max-width:58ch;margin:0}
-.stores{display:flex;flex-wrap:wrap;gap:12px}
-.store{display:flex;align-items:center;gap:10px;background:var(--navy);color:#fff;border-radius:14px;padding:10px 18px;min-height:52px;text-decoration:none}
-.store small{display:block;font-size:12px;opacity:.8}.store b{font-size:17px}
-.phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;justify-items:center}
-@media(max-width:980px){.phones{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:300px;overflow-x:auto;justify-items:start;scroll-snap-type:x mandatory;padding-bottom:12px}.phones figure{scroll-snap-align:start}}
-.phones figure{margin:0;display:grid;gap:12px;justify-items:center}
-.phones figcaption{font-weight:600;font-size:15px;text-align:center}.phones figcaption span{display:block;font-weight:400;color:var(--soft);font-size:13px}
-.ph{width:290px;background:#111;border-radius:44px;padding:12px;box-shadow:0 26px 50px rgba(20,36,58,.28)}
-.sc{background:#2b2f2c;border-radius:34px;overflow:hidden;height:590px;display:flex;flex-direction:column;color:#f1f4f1;font-size:13px}
-.sb{display:flex;justify-content:space-between;padding:12px 22px 4px;font-size:12px;font-weight:600}
-.hd{display:flex;align-items:center;gap:10px;padding:8px 18px 12px;font:700 18px 'Space Grotesk',sans-serif}
-.hd img{height:34px}
-.fld{background:#fff;color:#1b211d;border-radius:12px;margin:0 14px 8px;padding:8px 12px}.fld small{display:block;color:#6b756e;font-size:11px}
-.mapm{margin:4px 14px 10px;border-radius:14px;overflow:hidden;background:#e9eee8}
-.mapm svg{display:block;width:100%;height:auto}
-.modes4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 12px;text-align:center;font-size:11.5px}
-.modes4 i{display:grid;place-items:center;width:48px;height:48px;margin:0 auto 4px;border-radius:50%;background:#fff;border:3px solid var(--c)}
-.modes4 svg{width:24px;height:24px;stroke:var(--c);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.lbl{padding:12px 16px 6px;font-weight:600;font-size:14px}
-.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px}
-.opt2{border:2px solid var(--c);border-radius:14px;padding:9px 10px;background:#33383a}.opt2 b{display:block;font-size:12.5px}.opt2 div{display:flex;white-space:nowrap;gap:6px;justify-content:space-between;margin-top:6px;font-size:12px;color:#cfd8d1}
-.cta{margin:auto 14px 16px;background:#5cb85c;color:#fff;text-align:center;border-radius:12px;padding:12px;font-weight:600}
-.light{background:#f2f4f2;color:#1b211d;flex:1;display:flex;flex-direction:column;padding-top:6px}
-.card{background:#fff;border-radius:14px;margin:0 14px 10px;padding:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
-.row{display:flex;justify-content:space-between;padding:3px 0}.row span{color:#5b665f}
-.qr{width:120px;height:120px;margin:6px auto}
-.tag{display:inline-block;background:#e5f2e6;color:#2f6b33;border-radius:99px;padding:2px 10px;font-weight:600;font-size:11.5px}
-.showcase{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center;margin-bottom:56px}
-@media(max-width:980px){.showcase{grid-template-columns:minmax(0,1fr)}.sh-app img{max-width:340px}.sh-pass img{max-width:320px}}
-.showcase figure{margin:0}.sh-app img,.sh-pass img{display:block;width:100%;height:auto;margin:0 auto}
-.sh-app img{border-radius:28px}
-.sh-pass img{border-radius:22px;box-shadow:0 22px 44px rgba(20,36,58,.22)}
-.sh-pass figcaption{margin-top:14px;font-size:14px;color:var(--soft)}.sh-pass figcaption b{display:block;color:var(--ink,#14243a);font-size:16px;margin-bottom:4px}
-.sh-mid{display:grid;gap:22px;justify-items:center}
-.sh-logo{width:62%;height:auto;border-radius:20px;background:#fff}
-.sh-list{list-style:none;margin:0;padding:0;display:grid;gap:12px;width:100%}
-.sh-list li{background:#fff;border:1px solid #e1e7e2;border-radius:14px;padding:12px 16px;font-size:14px;color:var(--soft)}
-.sh-list b{display:block;color:#14243a;font-size:15px}
-.sh-h3{font-size:22px;margin:0 0 22px}
-.app .note2{font-size:13px;color:var(--soft);margin:22px auto 0;text-align:center;max-width:none}
-</style>
-<section class="app" id="app"><div class="wrap">
-<div class="intro"><div>
-<p class="eyebrow k">L’app Ride</p>
-<h2>L’app passager : planifier, réserver, payer</h2>
-<p>Un portail unique pour tous les modes : train, bus, taxi, navette fluviale et scooter. L’app intègre l’identifiant numérique Go Pass, une carte virtuelle valable partout, et le portefeuille Corail Pay.</p>
-</div>
-<div class="stores">
-<a class="store" href="#contact"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l11 9-11 9z" fill="#8fd394"/></svg><span><small>Bientôt sur</small><b>Google Play</b></span></a>
-<a class="store" href="#contact"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="18" r="1.2" fill="#fff"/></svg><span><small>Bientôt sur</small><b>App Store</b></span></a>
-</div></div>
-
-<div class="showcase">
-<figure class="sh-app"><img src="assets/app-accueil.jpg" alt="Écran d’accueil de l’app Ride : recherche, carte des lignes, choix du mode" loading="lazy" width="500" height="905"></figure>
-<div class="sh-mid">
-<img class="sh-logo" src="assets/ride-logo-multimodal.jpg" alt="Logo Ride, Ride with pride : vélo, bus, taxi, navette et tram" loading="lazy" width="520" height="730">
-<ul class="sh-list">
-<li><b>Accueil</b>Recherche, carte des lignes en temps réel, destinations favorites</li>
-<li><b>Choix du mode</b>Bus, taxi, navette, train : prix et temps côte à côte</li>
-<li><b>Historique et compte</b>Trajets passés, reçus, abonnement et recharge</li>
-</ul>
-</div>
-<figure class="sh-pass"><img src="assets/go-pass.jpg" alt="Carte Ride Go Pass Brazzaville avec photo, nom et QR code" loading="lazy" width="660" height="961"><figcaption><b>Ride Go Pass</b>La carte virtuelle dans l’app, ou physique, avec photo et QR code. Valable sur tous les modes du réseau Ride.</figcaption></figure>
-</div>
-<h3 class="sh-h3">Le parcours en trois écrans</h3>
-<div class="phones">
-<figure><div class="ph"><div class="sc">
-<div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
-<div class="hd"><img src="assets/ride-logo-blanc.png" alt="">Où allez-vous ?</div>
-<div class="fld"><small>Départ</small>Ma position · Mbindjo</div>
-<div class="fld"><small>Arrivée</small>Marché de Ouésso</div>
-<div class="mapm"><svg viewBox="0 0 260 120" aria-hidden="true"><rect width="260" height="120" fill="#e9eee8"/><path d="M230 0 C210 40 240 70 215 120" stroke="#9cc3e6" stroke-width="18" fill="none"/><g stroke="#c9d1c8" stroke-width="2"><path d="M0 30H260M0 75H260M60 0V120M140 0V120"/></g><path d="M10 105 L80 80 L150 52 L200 30" stroke="#e0a24a" stroke-width="5" fill="none"/><path d="M10 108 L80 83 L150 55 L200 33" stroke="#3f9446" stroke-width="3" fill="none"/><circle cx="80" cy="81" r="6" fill="#fff" stroke="#14243a" stroke-width="3"/><circle cx="200" cy="31" r="7" fill="#3f9446"/><circle cx="150" cy="53" r="9" fill="#274a72"/><text x="160" y="72" font-size="10" fill="#14243a">bus L10 · 3 min</text></svg></div>
-<div class="modes4">
-<div style="--c:#3f9446"><i><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21v-3M16 21v-3"/></svg></i>Bus</div>
-<div style="--c:#2f7fc1"><i><svg viewBox="0 0 24 24"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><path d="M3 12h18"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg></i>Taxi</div>
-<div style="--c:#d4a017"><i><svg viewBox="0 0 24 24"><path d="M3 14h18l-2.5 4h-13z"/><path d="M6 14V9h9l3 5"/><path d="M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1"/></svg></i>Navette</div>
-<div style="--c:#2f7fc1"><i><svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="13" rx="3"/><path d="M6 12h12M9 21l1.5-3M15 21l-1.5-3"/></svg></i>Tram</div>
-</div>
-<div class="lbl">Destinations fréquentes</div>
-<div class="card" style="background:#33383a;color:#f1f4f1;padding:8px 12px"><div class="row"><span style="color:#cfd8d1">Aéroport de Ouesso</span><b>L11</b></div><div class="row"><span style="color:#cfd8d1">Embarcadère · Port d’ATC</span><b>L10</b></div></div>
-<div class="cta">Rechercher</div>
-</div></div><figcaption>1 · Rechercher<span>Départ, arrivée et carte en temps réel</span></figcaption></figure>
-
-<figure><div class="ph"><div class="sc">
-<div class="sb"><span>9:42</span><span>5G ▮▮▮</span></div>
-<div class="hd">← Choisir mon trajet</div>
-<div class="fld"><small>Vers</small>Marché de Ouésso</div>
-<div class="lbl">Trajets proposés</div>
-<div class="opts">
-<div class="opt2" style="--c:#3f9446"><b>Bus ligne 10</b><div><span>12 min</span><span>— FCFA</span></div></div>
-<div class="opt2" style="--c:#2f7fc1"><b>Ride Taxi</b><div><span>8 min</span><span>— FCFA</span></div></div>
-<div class="opt2" style="--c:#d4a017"><b>Navette + bus</b><div><span>25 min</span><span>— FCFA</span></div></div>
-<div class="opt2" style="--c:#8fd394"><b>Avec mon Pass</b><div><span>Bus L10</span><span>inclus</span></div></div>
-</div>
-<div class="lbl">Prochains passages · L10</div>
-<div class="card" style="background:#33383a;color:#f1f4f1"><div class="row"><span style="color:#cfd8d1">Gare routière Stelimac</span><b>3 min</b></div><div class="row"><span style="color:#cfd8d1">Suivant</span><b>13 min</b></div></div>
-<div class="cta">Confirmer le trajet</div>
-</div></div><figcaption>2 · Choisir<span>Comparer les modes, voir les passages</span></figcaption></figure>
-
-<figure><div class="ph"><div class="sc">
-<div class="sb"><span>9:43</span><span>5G ▮▮▮</span></div>
-<div class="hd">← Payer et valider</div>
-<div class="light">
-<div class="card"><span class="tag">Bus ligne 10</span><div class="row" style="margin-top:8px"><span>Départ</span><b>Gare routière</b></div><div class="row"><span>Arrivée</span><b>Marché de Ouésso</b></div><div class="row"><span>Total</span><b>— FCFA</b></div></div>
-<div class="card"><div class="row"><span>Paiement</span><b>Corail Pay</b></div><div class="row"><span>Ou</span><b>Mobile money · carte</b></div></div>
-<div class="card" style="text-align:center"><svg class="qr" viewBox="0 0 15 15" aria-hidden="true"><rect width="15" height="15" fill="#fff"/><path d="M0 0h5v5H0zM1 1v3h3V1zM10 0h5v5h-5zm1 1v3h3V1zM0 10h5v5H0zm1 1v3h3v-3zM2 2h1v1H2zM12 2h1v1h-1zM2 12h1v1H2zM6 0h1v2H6zM8 1h1v3H8zM6 3h2v1H6zM6 6h3v1H6zM10 6h2v2h-2zM13 6h2v1h-2zM0 6h2v1H0zM3 7h2v2H3zM6 8h1v3H6zM8 9h3v1H8zM12 9h1v2h-1zM14 10h1v3h-1zM8 11h2v2H8zM11 12h2v1h-2zM6 13h1v2H6zM9 14h3v1H9z" fill="#14243a"/></svg><div style="font-size:12px;color:#5b665f">Présentez ce QR code au valideur RideBus</div></div>
-<div class="cta">Payer et réserver</div>
-</div>
-</div></div><figcaption>3 · Payer et valider<span>Corail Pay, mobile money, QR code</span></figcaption></figure>
-</div>
-<p class="note2">Maquettes de l’app client. Tarifs à fixer avec l’autorité organisatrice.</p>
-</div></section>
-
-<style>
-.eco .wrap{padding-block:80px}
-.eco h2{font-size:clamp(30px,4vw,44px);margin:0 0 12px}.eco .lead{color:var(--soft);max-width:62ch;margin:0 0 34px}
-.pil{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
-@media(max-width:980px){.pil{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.pil{grid-template-columns:minmax(0,1fr)}}
-.pil article{background:#fff;border:1px solid #e1e7e2;border-radius:18px;padding:22px;border-top:5px solid var(--c)}
-.pil h3{font-size:17px;margin:0 0 8px}.pil p{margin:0;font-size:14px;color:var(--soft);line-height:1.55}
-.bil{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:40px;align-items:center;margin-top:64px}
-@media(max-width:900px){.bil{grid-template-columns:minmax(0,1fr)}}
-.bil img{display:block;width:100%;height:auto;border-radius:22px}
-.bil h3{font-size:clamp(24px,3vw,32px);margin:0 0 14px}
-.bil ul{margin:0;padding:0;list-style:none;display:grid;gap:14px}
-.bil li{padding-left:18px;border-left:3px solid #3f9446;color:var(--soft);font-size:15px}.bil li b{color:#14243a}
-.f90{display:flex;gap:18px;align-items:center;background:#14243a;color:#fff;border-radius:18px;padding:18px 22px;margin-top:20px}
-.f90 strong{flex:none;font:700 44px/1 'Space Grotesk',sans-serif;color:#8fd394;white-space:nowrap}.f90 span{font-size:15px;color:#d8e2db}
-.adv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:64px;counter-reset:a}
-@media(max-width:980px){.adv{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.adv{grid-template-columns:minmax(0,1fr)}}
-.adv article{counter-increment:a;padding:20px;border-radius:18px;background:#eef4ef}
-.adv article::before{content:counter(a);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#3f9446;color:#fff;font-weight:700;margin-bottom:10px}
-.adv h4{margin:0 0 6px;font-size:16px}.adv p{margin:0;font-size:14px;color:var(--soft);line-height:1.55}
-.demo-link{margin:26px 0 0}.eco .h3b{font-size:clamp(24px,3vw,32px);margin:64px 0 0}.eco .h3b+.adv{margin-top:22px}@media(max-width:560px){.f90{flex-direction:column;align-items:flex-start;gap:8px}}
-</style>
-<section class="eco" id="ecosysteme"><div class="wrap">
-<p class="eyebrow k">Écosystème technologique</p>
-<h2>Quatre applications reliées entre elles</h2>
-<p class="lead">La plateforme repose sur quatre piliers qui partagent les mêmes données, pour que voyageurs, conducteurs, exploitants et État travaillent ensemble.</p>
-<div class="pil">
-<article style="--c:#3f9446"><h3>App passager</h3><p>Planifier, réserver et payer au même endroit, avec le Go Pass et le portefeuille Corail Pay.</p></article>
-<article style="--c:#2f7fc1"><h3>App conducteur</h3><p>Un outil professionnel aux standards internationaux : navigation optimisée, cartes de chaleur de la demande, gains suivis en temps réel.</p></article>
-<article style="--c:#d4a017"><h3>App propriétaire de flotte</h3><p>Pour les investisseurs privés et les transporteurs : suivi des véhicules et de la maintenance, performance des conducteurs.</p></article>
-<article style="--c:#14243a"><h3>Centre de contrôle de l’État</h3><p>Un tableau de bord souverain : flux de trafic et de voyageurs en temps réel, audit des recettes, politiques de transport fondées sur les données.</p></article>
-</div>
-<p class="demo-link"><a class="btn g" href="./demo/index.html">Essayer la démo des applications</a></p>
-<div class="bil">
-<img src="assets/flyer-multimodal.jpg" alt="Ride, système de transport multimodal électrique : bus, taxi et navette reliés par une seule carte" loading="lazy" width="885" height="975">
-<div>
-<p class="eyebrow k">Innovation majeure</p>
-<h3>Une billettique multimodale totale</h3>
-<ul>
-<li><b>Le train dans l’app.</b> Billets des trains urbains et nationaux achetés dans l’app et liés automatiquement aux correspondances.</li>
-<li><b>Tous les modes reliés.</b> Train, bus, taxi, navettes et scooters partagent le même titre de transport.</li>
-<li><b>Un seul support.</b> Le Go Pass, virtuel ou physique, se valide partout.</li>
-</ul>
-<div class="f90"><strong>90 min</strong><span>Un seul ticket donne droit à des correspondances gratuites et illimitées entre tous les modes pendant 90 minutes, par exemple train + bus + taxi.</span></div>
-</div>
-</div>
-<h3 class="h3b">Ce que le modèle PaaS apporte à l’État</h3>
-<div class="adv">
-<article><h4>Recettes sécurisées</h4><p>Avec Corail Pay, taxes, redevances et billetterie sont collectées à 100 % par voie numérique, sans fuite ni fraude.</p></article>
-<article><h4>Gouvernance par la donnée</h4><p>La carte des flux montre les zones de congestion et guide le déploiement des flottes.</p></article>
-<article><h4>Développement durable</h4><p>Gestion native des flottes 100 % électriques, pour placer le pays en tête de la transition énergétique en Afrique centrale.</p></article>
-<article><h4>Modernisation rapide</h4><p>Une solution clé en main : aucun développement logiciel lourd à financer par l’État.</p></article>
-</div>
-</div></section>
-
-<style>
-.contact{background:var(--navy);color:#fff;text-align:center}
-.contact .wrap{padding-block:64px}
-.contact h2{font-size:clamp(28px,3.6vw,40px)}
-.contact p{color:#c9d6e4;max-width:60ch;margin:14px auto 24px}
-.big{font:700 clamp(36px,6vw,64px) 'Space Grotesk',sans-serif;color:var(--sky);margin:6px 0 4px}
-</style>
-<section class="contact" id="contact"><div class="wrap">
-<h2>Réservez votre Ride</h2>
-<p class="big">3615</p>
-<p>Composez le 3615 pour réserver un taxi, ou écrivez-nous pour un partenariat : autorités, bailleurs, constructeurs et partenaires technologiques.</p>
-<a class="btn g" href="mailto:jmaurynn@corail-holding.com">jmaurynn@corail-holding.com</a>
-</div></section>
-
-<style>
-footer{background:#0d1828;color:#c9d6e4;font-size:14px}
-footer .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,1fr));gap:28px;padding-block:40px}
-@media(max-width:760px){footer .wrap{grid-template-columns:minmax(0,1fr)}}
-footer img{height:56px;width:auto}footer h3{font:600 14px Inter,sans-serif;color:var(--sky);margin-bottom:10px}
-footer ul{list-style:none;margin:0;padding:0}footer li{margin-bottom:6px}footer a{text-decoration:none}footer a:hover{text-decoration:underline}
-.copy{border-top:1px solid #22324a;text-align:center;padding:14px 20px;font-size:13px}
-</style>
 <footer><div class="wrap">
-<div><img src="assets/ride-logo-blanc.png" alt="RIDE"><p>Le transport multimodal intelligent, un pôle de Corail LLC.</p></div>
-<div><h3>Liens utiles</h3><ul><li><a href="#accueil">Accueil</a></li><li><a href="#modes">Les modes</a></li><li><a href="#bus">Le bus</a></li><li><a href="#connecte">Bus connecté</a></li><li><a href="#stations">Stations</a></li><li><a href="#villes">Villes</a></li><li><a href="#app">L’app</a></li></ul></div>
-<div><h3>Services</h3><ul><li>Ride Taxi</li><li>Ride Navette fluviale</li><li>Ride Bus</li><li>Ride Tram</li></ul></div>
-<div><h3>Contact</h3><ul><li>Ride Mobility · Corail LLC</li><li>Gaithersburg, Maryland</li><li><a href="mailto:jmaurynn@corail-holding.com">jmaurynn@corail-holding.com</a></li></ul></div>
-</div><p class="copy">© 2026 Ride Mobility · Corail LLC. Tous droits réservés.</p></footer>
+  <img src="assets/ride-logo-blanc.png" alt="RIDE">
+  <span>Ride Mobility · un pôle de Corail LLC · paiements Corail Pay</span>
+  <span>© 2026 Ride Mobility · Corail LLC</span>
+</div></footer>
+
+<script>
+// Arrêts reliés aux grandes lignes (codes de la base RIDE)
+const STOPS = {
+  'Brazzaville': [['POT','Poto-Poto · marché'],['PLA','Plateau · centre-ville'],['MAY','Aéroport Maya-Maya'],['GCB','Gare centrale'],['GRB','Gare routière']],
+  'Pointe-Noire': [['ELA','Hôtel Elaïs'],['GMA','Grand marché'],['APN','Aéroport Agostinho-Neto'],['GPN','Gare de Pointe-Noire'],['GRP','Gare routière']],
+};
+const fill = (sel, pick) => {
+  for (const [city, list] of Object.entries(STOPS)) {
+    const g = document.createElement('optgroup'); g.label = city;
+    for (const [code, name] of list) { const o = new Option(name, code); if (code === pick) o.selected = true; g.append(o); }
+    sel.append(g);
+  }
+};
+const $ = (id) => document.getElementById(id);
+fill($('from'), 'POT'); fill($('to'), 'ELA');
+const d = new Date(Date.now() + 86400000), today = new Date().toISOString().slice(0, 10);
+$('date').value = d.toISOString().slice(0, 10); $('date').min = today;
+const link = (base) => {
+  const q = new URLSearchParams({ from: $('from').value, to: $('to').value, date: $('date').value, first: $('first').value, last: $('last').value });
+  return `${base}#voyager?${q}`;
+};
+$('book').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if ($('from').value === $('to').value) { alert('Choisissez une arrivée différente du départ.'); return; }
+  location.href = link('./app/passenger/');
+});
+$('demo').addEventListener('click', () => { location.href = link('./demo/passenger/'); });
+</script>
 </body>
 </html>
