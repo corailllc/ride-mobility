@@ -3,7 +3,7 @@
 //   En-têtes : Authorization: Bearer <clé marchand cpk_test_… / cpk_live_…>, Idempotency-Key
 //   Corps    : { amount: "25.00", currency, description, reference, successUrl, cancelUrl }
 // La clé identifie le compte marchand (Ride Mobility Congo · CG 977 62 9385).
-// Secrets : CORAIL_PAY_API_KEY (obligatoire), CORAIL_PAY_API_URL (facultatif).
+// Devise : XAF. Secrets : CORAIL_PAY_API_KEY (compte XAF), CORAIL_PAY_API_KEY_XOF (Côte d’Ivoire, plus tard), CORAIL_PAY_API_URL (facultatif).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { cors, json } from './cors.ts';
 
@@ -12,8 +12,6 @@ const ZERO_DECIMAL = new Set(['XAF', 'XOF']); // francs CFA : pas de centimes
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  const key = Deno.env.get('CORAIL_PAY_API_KEY');
-  if (!key) return json({ error: 'Corail Pay n’est pas encore configuré sur le serveur' }, 503);
   const auth = req.headers.get('Authorization') ?? '';
   const user = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -29,7 +27,11 @@ Deno.serve(async (req) => {
     if (!acc?.enabled) return json({ error: 'Paiements Corail Pay non activés pour cette compagnie' }, 400);
   }
 
+  // Devise de règlement : XAF (Congo, compte CG 977 62 9385). Clé par devise :
+  // CORAIL_PAY_API_KEY = compte XAF ; un autre pays (ex. XOF) exige CORAIL_PAY_API_KEY_XOF.
   const cur = String(pay.currency ?? 'XAF').toUpperCase();
+  const key = Deno.env.get(`CORAIL_PAY_API_KEY_${cur}`) ?? (cur === 'XAF' ? Deno.env.get('CORAIL_PAY_API_KEY') : undefined);
+  if (!key) return json({ error: `Corail Pay n’est pas encore configuré pour la devise ${cur}` }, 503);
   const amount = ZERO_DECIMAL.has(cur) ? String(Math.round(Number(pay.amount))) : Number(pay.amount).toFixed(2);
   const back = return_url || 'https://corailllc.github.io/ride-mobility/app/passenger/';
   const sep = back.includes('?') ? '&' : '?';
