@@ -227,7 +227,9 @@ ok(nInv === 1 && Number(inv.total_ttc) > 0, `facture du partenaire générée ($
 // ---------------- Grandes lignes et voyage multimodal ----------------
 await db.exec(fs.readFileSync(R + 'congo.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'brazzaville_bus.sql', 'utf8'));
-ok((await q(`select count(*)::int n from line_templates where city_id='00000000-0000-0000-0000-00000000b002'`))[0].n === 8, 'Brazzaville : 8 lignes de bus de référence (Kintélé ↔ Nganga-Lingolo + maillage)');
+await db.exec(fs.readFileSync(R + 'brazzaville_navette.sql', 'utf8'));
+ok((await q(`select count(*)::int n from line_template_stops s join line_templates t on t.id = s.template_id where t.code = 'N1'`))[0].n === 5, 'Navette fluviale N1 : Beach → Mbamou → Feignan → Kintélé → Maluku');
+ok((await q(`select count(*)::int n from line_templates where city_id='00000000-0000-0000-0000-00000000b002' and mode = 'bus'`))[0].n === 8, 'Brazzaville : 8 lignes de bus de référence (Kintélé ↔ Nganga-Lingolo + maillage)');
 ok((await q(`select count(*)::int n from trips`))[0].n > 100, 'départs train et autocars générés pour 30 jours');
 const day = (await q(`select (current_date + 1)::text d`))[0].d;
 const cmp = await as(pax, async () => q(`select * from search_trips('00000000-0000-0000-0000-00000000b002','00000000-0000-0000-0000-00000000b003',$1)`, [day]));
