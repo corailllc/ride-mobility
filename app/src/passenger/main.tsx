@@ -12,16 +12,22 @@ const ICON = new URL('../shared/assets/ride-icon.png', import.meta.url).href;
 type Tab = 'home' | 'travel' | 'trips' | 'pass' | 'account';
 
 function App() {
-  const { profile } = useApp();
+  const { profile, api, uid } = useApp();
+  // Ville choisie par le voyageur (mémorisée sur l'appareil et dans son profil)
+  const [pick, setPick] = useState<string | null>(() => { try { return localStorage.getItem('ride-city'); } catch { return null; } });
+  const chooseCity = (id: string) => {
+    setPick(id); try { localStorage.setItem('ride-city', id); } catch { /* stockage indisponible */ }
+    if (uid) api.update('profiles', { id: uid }, { city_id: id }).catch(() => {});
+  };
   const [tab, setTab] = useState<Tab>(() => (location.hash.startsWith('#voyager') ? 'travel' : 'home'));
   const cities = useQuery((a) => a.select('cities', { eq: { status: 'active' }, order: 'name' })).data;
-  const city = cities?.find((c) => c.id === profile?.city_id) ?? cities?.[0];
+  const city = cities?.find((c) => c.id === pick) ?? cities?.find((c) => c.id === profile?.city_id) ?? cities?.[0];
   const [pay, setPay] = useState<any | null>(null);
   if (!city) return <div className="boot"><span className="spin" />Chargement…</div>;
   return (
     <div className="pax">
       <div className="pax-screen">
-        {tab === 'home' && <Home city={city} onTab={setTab} onPay={setPay} />}
+        {tab === 'home' && <Home key={city.id} city={city} cities={cities ?? []} onCity={chooseCity} onTab={setTab} onPay={setPay} />}
         {tab === 'travel' && <Journey onPay={setPay} />}
         {tab === 'trips' && <Trips />}
         {tab === 'pass' && <GoPass city={city} onPay={setPay} />}
@@ -39,7 +45,7 @@ function App() {
 // ---------------------------------------------------------------------
 // Accueil (maquette : recherche, carte, destinations, choix du mode)
 // ---------------------------------------------------------------------
-function Home({ city, onTab, onPay }: { city: any; onTab: (t: Tab) => void; onPay: (p: any) => void }) {
+function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]; onCity: (id: string) => void; onTab: (t: Tab) => void; onPay: (p: any) => void }) {
   const { uid } = useApp();
   const stops = useQuery((a) => a.select('stops', { eq: { city_id: city.id, status: 'active' }, order: 'name' }), [city.id]).data ?? [];
   const lines = useQuery((a) => a.select('v_lines', { eq: { city_id: city.id, status: 'active' } }), [city.id]).data ?? [];
@@ -68,7 +74,11 @@ function Home({ city, onTab, onPay }: { city: any; onTab: (t: Tab) => void; onPa
         <div className="pax-brand"><img src={ICON} alt="" /><b>RIDE</b><small>Ride with pride</small></div>
         <button className="round" onClick={() => onTab('pass')} aria-label="Mes titres">🔔</button>
       </header>
-      <button className="search" onClick={() => setSearch({})}><span>⌕</span>Où voulez-vous aller ?</button>
+      <label className="city-pick"><span>📍</span>
+        <select value={city.id} onChange={(e) => onCity(e.target.value)} aria-label="Ma ville">
+          {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select></label>
+      <button className="search" onClick={() => setSearch({})}><span>⌕</span>Où voulez-vous aller à {city.name} ?</button>
       {!lines.length && tpl.length > 0 && <div className="soon-card"><b>Bientôt à {city.name}</b>
         <small>Lignes {tpl.map((t) => t.code).join(' et ')} en préparation{(city.launch_modes ?? []).includes('taxi') ? ' · le taxi est déjà disponible' : ''}</small></div>}
       {active && <RideStatus r={active} onPay={onPay} reload={ride.reload} />}
@@ -287,12 +297,27 @@ function Countdown({ until }: { until: string }) {
 function CorailPaySheet({ intent, onClose }: { intent: any; onClose: () => void }) {
   const { api } = useApp();
   const act = useAction();
-  const [step, setStep] = useState<'confirm' | 'sim' | 'done'>('confirm');
+  const [step, setStep] = useState<'confirm' | 'sim' | 'wait' | 'done'>('confirm');
+  const [pay, setPay] = useState<{ url: string; session: string } | null>(null);
   const go = async () => {
     const r = await act(() => api.checkout(intent.id));
     if (!r) return;
-    if (r.url) location.href = r.url; else setStep('sim');
+    if (r.external && r.url && r.session) { setPay({ url: r.url, session: r.session }); window.open(r.url, '_blank', 'noopener'); setStep('wait'); }
+    else if (r.url) location.href = r.url; else setStep('sim');
   };
+  // Démo : on suit la session Corail Pay de test jusqu'au paiement
+  useEffect(() => {
+    if (step !== 'wait' || !pay || !api.paymentStatus) return;
+    let stop = false;
+    const tick = async () => {
+      const st = await api.paymentStatus!(pay.session).catch(() => 'unknown');
+      if (stop) return;
+      if (st === 'paid') { await api.simulatePayment!(intent.id, true); intent.after?.(); setStep('done'); }
+      else setTimeout(tick, 4000);
+    };
+    const t = setTimeout(tick, 4000);
+    return () => { stop = true; clearTimeout(t); };
+  }, [step, pay?.session]);
   const sim = async (ok: boolean) => {
     if (await act(() => api.simulatePayment!(intent.id, ok).then(() => 1), ok ? 'Paiement accepté' : 'Paiement refusé')) {
       intent.after?.(); ok ? setStep('done') : onClose();
@@ -308,6 +333,10 @@ function CorailPaySheet({ intent, onClose }: { intent: any; onClose: () => void 
           <p className="muted">Mode démo : simulation de la réponse de Corail Pay (portefeuille, mobile money ou carte).</p>
           <div className="row"><button className="btn primary" onClick={() => sim(true)}>Confirmer le paiement</button>
             <button className="btn danger" onClick={() => sim(false)}>Refuser</button></div></>}
+        {step === 'wait' && pay && <>
+          <p className="muted">La page de paiement Corail Pay (compte de test Ride Mobility Congo) s’est ouverte dans un nouvel onglet. Ce titre s’active dès que le paiement est accepté.</p>
+          <a className="btn primary" href={pay.url} target="_blank" rel="noopener">Rouvrir la page Corail Pay</a>
+          <p className="muted"><small>En attente du paiement…</small></p></>}
         {step === 'done' && <><p>✓ Paiement confirmé. Votre titre est disponible dans votre Go Pass.</p><button className="btn" onClick={onClose}>Fermer</button></>}
       </div>
     </Modal>

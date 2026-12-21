@@ -35,7 +35,9 @@ export interface Api {
   /** Crée un compte (personnel ou chauffeur) et lui attribue un rôle */
   invite(email: string, fullName: string, role: string, companyId: string | null): Promise<string>;
   /** Envoie un paiement en attente vers Corail Pay */
-  checkout(paymentId: string): Promise<{ url?: string; simulated?: boolean }>;
+  checkout(paymentId: string): Promise<{ url?: string; simulated?: boolean; session?: string; external?: boolean }>;
+  /** Mode démo : état d'une session Corail Pay de test (paid, unpaid…) */
+  paymentStatus?(session: string): Promise<string>;
   /** Mode démo : simule la réponse de Corail Pay */
   simulatePayment?(paymentId: string, success: boolean): Promise<void>;
   /** Appel d'une fonction serveur (Edge Function) */

@@ -60,9 +60,9 @@ on conflict do nothing;
 
 insert into corail_pay_accounts (company_id, merchant_id, environment, enabled) values
  ('00000000-0000-0000-0000-00000000a0c0', 'CG 977 62 9385', 'sandbox', true),
- ('00000000-0000-0000-0000-00000000a0d1', 'RAIL-DEMO-SANDBOX', 'sandbox', true),
- ('00000000-0000-0000-0000-00000000a0d2', 'AUTOCARS-EXPRESS-SANDBOX', 'sandbox', true),
- ('00000000-0000-0000-0000-00000000a0d3', 'TRANS-CONGO-SANDBOX', 'sandbox', true)
+ ('00000000-0000-0000-0000-00000000a0d1', 'CG 977 62 9385', 'sandbox', true),
+ ('00000000-0000-0000-0000-00000000a0d2', 'CG 977 62 9385', 'sandbox', true),
+ ('00000000-0000-0000-0000-00000000a0d3', 'CG 977 62 9385', 'sandbox', true)
 on conflict do nothing;
 
 -- Grandes lignes (aller et retour)

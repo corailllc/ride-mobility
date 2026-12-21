@@ -7,6 +7,7 @@ import { worker } from '@electric-sql/pglite/worker';
 import stub from './auth-stub.sql?raw';
 import seed from '../../../../supabase/seed.sql?raw';
 import congo from '../../../../supabase/congo.sql?raw';
+import bzv from '../../../../supabase/brazzaville_bus.sql?raw';
 import demo from './demo.sql?raw';
 
 const migrations = import.meta.glob('../../../../supabase/migrations/*.sql', {
@@ -15,7 +16,7 @@ const migrations = import.meta.glob('../../../../supabase/migrations/*.sql', {
 
 worker({
   async init() {
-    const db = await PGlite.create('idb://ride-demo', { extensions: { pgcrypto }, relaxedDurability: true });
+    const db = await PGlite.create('idb://ride-demo-2', { extensions: { pgcrypto }, relaxedDurability: true });
     const r = await db.query<{ t: string | null }>(`select to_regclass('public.countries')::text as t`);
     if (!r.rows[0].t) {
       await db.exec(stub);
@@ -25,6 +26,7 @@ worker({
         grant all on all sequences in schema public to anon, authenticated;`);
       await db.exec(seed);
       await db.exec(congo);
+      await db.exec(bzv);
       await db.exec(demo);
     }
     return db;

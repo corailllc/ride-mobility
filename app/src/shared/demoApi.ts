@@ -24,6 +24,9 @@ const fromRow = (r: Row) => {
   }
   return o;
 };
+const DEMO_PAY = 'https://xunbtgtuqpugpurewmup.supabase.co/functions/v1/corail-pay-demo';
+const DEMO_KEY = 'sb_publishable_ia1ZoCMADiCCMWCQnK1_3g_2Nw-Mb6N'; // clé publique Supabase
+const PURPOSE: Record<string, string> = { ticket: 'Billet', pass: 'Abonnement', ride: 'Course taxi', booking: 'Voyage réservé', topup: 'Recharge' };
 const parsers = { 1700: (x: string) => Number(x), 20: (x: string) => Number(x) };
 
 export async function createDemoApi(): Promise<Api> {
@@ -155,7 +158,27 @@ export async function createDemoApi(): Promise<Api> {
         [id, role, company_id, full_name]);
       changed(); return id;
     },
-    async checkout() { return { simulated: true }; },
+    // Les paiements de la démo partent vers le compte marchand Corail Pay de TEST
+    // (Ride Mobility Congo · CG 977 62 9385), via la fonction serveur corail-pay-demo.
+    async checkout(id) {
+      const p = (await service(`select amount, purpose from payments where id = $1`, [id]))[0];
+      if (!p) throw new Error('Paiement introuvable');
+      try {
+        const r = await fetch(DEMO_PAY, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: DEMO_KEY },
+          body: JSON.stringify({ action: 'create', amount: Number(p.amount), label: PURPOSE[p.purpose] ?? p.purpose, ref: id,
+            return_url: location.origin + location.pathname }) });
+        const j = await r.json();
+        if (r.ok && j.url) return { url: j.url, session: j.id, external: true };
+        console.warn('Corail Pay (démo) :', j.error);
+      } catch (e) { console.warn('Corail Pay (démo) injoignable', e); }
+      return { simulated: true };
+    },
+    async paymentStatus(session) {
+      const r = await fetch(DEMO_PAY, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: DEMO_KEY },
+        body: JSON.stringify({ action: 'status', id: session }) });
+      const j = await r.json().catch(() => ({}));
+      return j.paymentStatus ?? 'unknown';
+    },
     async invoke(fn) { throw new Error(`Mode démo : la fonction serveur « ${fn} » n’est disponible qu’en production`); },
     async simulatePayment(id, success) {
       await service(`select confirm_payment($1, $2, $3)`, [id, 'CP-DEMO-' + Date.now().toString(36).toUpperCase(), success]);

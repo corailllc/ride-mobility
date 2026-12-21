@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import { createRoot } from 'react-dom/client';
 import '../shared/ui.css';
 import './driver.css';
@@ -215,6 +216,33 @@ function Taxi({ a }: { a: any }) {
 }
 
 // Encaissement sur le TPE Corail Pay du véhicule (ticket papier ou course)
+// Démo : QR de paiement Corail Pay (compte de test Ride Mobility Congo · CG 977 62 9385)
+function DemoQr({ paymentId }: { paymentId: string }) {
+  const { api } = useApp();
+  const [s, setS] = useState<{ url: string; session: string; img: string } | null>(null);
+  const [err, setErr] = useState('');
+  const open = async () => {
+    setErr('');
+    const r = await api.checkout(paymentId).catch((e) => ({ error: e.message } as any));
+    if (r?.external && r.url && r.session) setS({ url: r.url, session: r.session, img: await QRCode.toDataURL(r.url, { margin: 1, width: 220 }) });
+    else setErr('Corail Pay de test injoignable : utilisez la simulation.');
+  };
+  useEffect(() => {
+    if (!s || !api.paymentStatus) return;
+    let stop = false;
+    const tick = async () => {
+      const st = await api.paymentStatus!(s.session).catch(() => 'unknown');
+      if (stop) return;
+      if (st === 'paid') await api.simulatePayment!(paymentId, true); else setTimeout(tick, 4000);
+    };
+    const t = setTimeout(tick, 4000);
+    return () => { stop = true; clearTimeout(t); };
+  }, [s?.session]);
+  if (!s) return <><button className="btn" onClick={open}>Afficher le QR Corail Pay</button>{err && <small>{err}</small>}</>;
+  return <div style={{ textAlign: 'center' }}><img src={s.img} alt="QR de paiement Corail Pay" style={{ background: '#fff', padding: 6, borderRadius: 8 }} />
+    <small style={{ display: 'block' }}>Le client scanne et paie sur Corail Pay (compte de test). <a href={s.url} target="_blank" rel="noopener">Ouvrir</a></small></div>;
+}
+
 function TpeSale({ a, purpose, ride, label }: { a: any; purpose: 'ticket' | 'ride'; ride?: any; label: string }) {
   const { api } = useApp();
   const act = useAction();
@@ -234,6 +262,7 @@ function TpeSale({ a, purpose, ride, label }: { a: any; purpose: 'ticket' | 'rid
       {!pay || pay.status !== 'pending' ? <button className="big-btn navy" onClick={start}>💳 {label}</button> : (
         <div className="verdict ok" style={{ background: '#274a72' }}><b>Présentez le TPE au client · {money(pay.amount, pay.currency)}</b>
           <span>Carte, mobile money ou QR Corail Pay sur le terminal</span>
+          {api.mode === 'demo' && <DemoQr paymentId={pay.id} />}
           {api.mode === 'demo' && <button className="btn" onClick={() => act(() => api.simulatePayment!(pay.id, true))}>Simuler le paiement sur le TPE</button>}</div>)}
       {pay?.status === 'succeeded' && <div className="verdict ok"><b>✓ Paiement accepté</b>{ticket?.code && <span>Ticket à remettre : <b style={{ fontSize: 22 }}>{ticket.code}</b> · correspondances {ticket.window_min} min</span>}</div>}
       {pay?.status === 'failed' && <div className="verdict ko"><b>✕ Paiement refusé</b></div>}
