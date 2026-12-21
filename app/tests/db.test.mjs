@@ -22,7 +22,19 @@ await db.exec(`grant usage on schema public to anon, authenticated;
 grant all on all tables in schema public to anon, authenticated;
 grant all on all sequences in schema public to anon, authenticated;`);
 await db.exec(fs.readFileSync(R + 'seed.sql', 'utf8'));
+await db.exec(fs.readFileSync(R + 'seed.sql', 'utf8')); // rejouable sans doublon d'arrêts ni de tracés
 ok(true, 'migrations + seed');
+ok((await db.query(`select count(*)::int n from lines`)).rows[0].n === 0, 'aucune ligne avant la création d’une compagnie');
+ok((await db.query(`select count(*)::int n from line_templates`)).rows[0].n === 2, '2 tracés de référence prêts à Ouesso');
+// Création de la compagnie puis rattachement à Ouesso : les lignes apparaissent
+await db.exec(`insert into companies (id, country_id, name, modes) values ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000000c9', 'Ride Mobility Ouesso', '{bus,taxi}');
+insert into company_cities values ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001');
+insert into corail_pay_accounts (company_id, merchant_id, enabled) values ('00000000-0000-0000-0000-00000000a001', 'TEST', true);
+insert into vehicles (company_id, city_id, mode, fleet_number, capacity) select '00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001', 'bus', 'RB-' || lpad(n::text, 3, '0'), 80 from generate_series(1, 19) n;
+insert into vehicles (company_id, city_id, mode, fleet_number, capacity) values ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001', 'taxi', 'RT-001', 4), ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001', 'taxi', 'RT-002', 4);`);
+const lc = (await db.query(`select count(*)::int n, sum((select count(*) from line_stops s where s.line_id = l.id))::int st from lines l`)).rows[0];
+ok(lc.n === 2 && lc.st === 16, 'lignes 10 et 11 créées avec leurs 16 arrêts dès le rattachement');
+ok((await db.query(`select apply_line_templates('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001') n`)).rows[0].n === 0, 'pas de doublon si on réimporte');
 
 const q = async (sql, p) => (await db.query(sql, p)).rows;
 const as = async (uid, fn) => {
@@ -64,7 +76,7 @@ ok(await fare('taxi', 10, 25) === 2625, 'taxi 10 km / 25 min = 2 625 XAF');
 
 // Admin compagnie : voit sa flotte, ne peut pas toucher Corail Pay ni les tarifs de ville
 await as(adm, async () => {
-  ok((await q(`select count(*)::int n from vehicles`))[0].n === 22, 'admin voit ses 22 véhicules');
+  ok((await q(`select count(*)::int n from vehicles`))[0].n === 21, 'admin voit ses 21 véhicules');
   ok((await q(`select count(*)::int n from corail_pay_accounts`))[0].n === 1, 'admin voit son compte Corail Pay');
   let e = null; try { await q(`update corail_pay_accounts set enabled=false`); } catch (x) { e = x; }
   ok((await q(`select enabled from corail_pay_accounts`))[0].enabled === true, 'admin ne modifie pas Corail Pay');
@@ -74,8 +86,8 @@ await as(adm, async () => {
   const c = await q(`insert into cities (country_id, name, lat, lng, created_by_company, status) values ('00000000-0000-0000-0000-0000000000c9','Impfondo',1.6,18.06,$1,'draft') returning id`, [COMPANY]);
   ok(c.length === 1, 'admin crée une ville (brouillon)');
   ok((await q(`select count(*)::int n from company_cities where city_id=$1`, [c[0].id]))[0].n === 1, 'ville rattachée à la compagnie');
-  await q(`insert into assignments (company_id, driver_id, vehicle_id, line_id, starts_at, ends_at) values ($1,$2,(select id from vehicles where fleet_number='RB-001'),'00000000-0000-0000-0000-00000000c010', now(), now()+interval '8 hours'), ($1,$3,(select id from vehicles where fleet_number='RT-001'),null, now(), now()+interval '8 hours')`, [COMPANY, drv, tx]);
-  ok(Number((await q(`select company_kpis($1) k`, [COMPANY]))[0].k.vehicles_total) === 22, 'KPI compagnie');
+  await q(`insert into assignments (company_id, driver_id, vehicle_id, line_id, starts_at, ends_at) values ($1,$2,(select id from vehicles where fleet_number='RB-001'),(select id from lines where code='10'), now(), now()+interval '8 hours'), ($1,$3,(select id from vehicles where fleet_number='RT-001'),null, now(), now()+interval '8 hours')`, [COMPANY, drv, tx]);
+  ok(Number((await q(`select company_kpis($1) k`, [COMPANY]))[0].k.vehicles_total) === 21, 'KPI compagnie');
 });
 ok(await (async () => Number((await q(`select quote_fare($1,$2,'bus') f`, [OUESSO, COMPANY]))[0].f))() === 200, 'tarif compagnie prioritaire sur la ville');
 await q(`update fare_policies set status='archived' where company_id is not null`);
@@ -138,7 +150,78 @@ await as(tx, async () => {
   await q(`select report_position((select vehicle_id from assignments where id=$1), 1.61, 16.05, 80)`, [txa]);
 });
 ok((await q(`select status from ride_requests where id=$1`, [ride.id]))[0].status === 'completed', 'course terminée');
-await as(sup, async () => ok((await q(`select count(*)::int n from audit_log`))[0].n === 2, 'super admin lit le journal'));
+await as(sup, async () => ok((await q(`select count(*)::int n from audit_log`))[0].n === 3, 'super admin lit le journal'));
+
+// ---------------- Exploitation avancée ----------------
+ok((await q(`select call_sign from drivers where id=$1`, [tx]))[0].call_sign === 'RI-02', 'indicatif chauffeur au format AA-00 (RI-02)');
+const venue = (await q(`insert into clients (company_id, city_id, kind, name, lat, lng, on_account, commission_pct) values ($1,$2,'venue','Hôtel Résidence Ouesso',1.61504,16.04543,true,10) returning id`, [COMPANY, OUESSO]))[0].id;
+let dev;
+await as(adm, async () => {
+  dev = {
+    kiosk: (await q(`select create_device($1,'kiosk','Borne hôtel',null,null,$2) d`, [COMPANY, venue]))[0].d,
+    tpe: (await q(`select create_device($1,'tpe','TPE RT-001',(select id from vehicles where fleet_number='RT-001')) d`, [COMPANY]))[0].d,
+    tab: (await q(`select create_device($1,'tablet','Tablette RT-001',(select id from vehicles where fleet_number='RT-001')) d`, [COMPANY]))[0].d,
+  };
+  ok(dev.kiosk.token.length === 36, 'équipement créé avec un jeton affiché une fois');
+});
+await db.exec(`set role anon`);
+const hello = (await q(`select device_hello($1) h`, [dev.kiosk.token]))[0].h;
+ok(hello.venue.name === 'Hôtel Résidence Ouesso', 'la borne s’identifie sans compte (jeton)');
+let bad = null; try { await q(`select device_hello('faux')`); } catch (e) { bad = e.message; }
+ok(bad && bad.includes('inconnu'), 'jeton invalide refusé');
+const ko = (await q(`select kiosk_order_taxi($1, 2, null, null, null, 'M. Diallo', null, true) k`, [dev.kiosk.token]))[0].k;
+ok(Number(ko.quoted_amount) === 1000, 'borne : taxi commandé en un geste (prix minimum)');
+await db.exec(`reset role`);
+await as(tx, async () => {
+  const rr = (await q(`select * from v_rides where status='requested' and source='kiosk'`));
+  ok(rr.length === 1 && rr[0].passenger_name === 'M. Diallo', 'le chauffeur voit la course de la borne');
+  await q(`select * from accept_ride($1,$2)`, [rr[0].id, txa]);
+});
+await db.exec(`set role anon`);
+const ks = (await q(`select kiosk_status($1) s`, [dev.kiosk.token]))[0].s;
+ok(ks[0].status === 'accepted' && ks[0].call_sign === 'RI-02' && ks[0].eta_min >= 2, `écran de la borne : taxi ${ks[0].call_sign}, arrivée ${ks[0].eta_min} min`);
+await db.exec(`reset role`);
+await as(tx, async () => { await q(`select advance_ride((select id from ride_requests where source='kiosk'),'completed')`); });
+
+// TPE dans le bus : ticket papier puis lecture du code
+await db.exec(`insert into devices (company_id, type, label, vehicle_id, token_hash) values ($1, 'tpe', 'TPE RB-001', (select id from vehicles where fleet_number='RB-001'), 'x')`.replace('$1', `'${COMPANY}'`));
+const tp = await as(drv, async () => (await q(`select * from create_terminal_payment($1,'ticket')`, [asg]))[0]);
+ok(tp.channel === 'tpe' && Number(tp.amount) === 150, 'encaissement TPE déclenché depuis l’app chauffeur (150 XAF)');
+await q(`select confirm_payment($1,'CP-TPE-1',true)`, [tp.id]);
+const code = await as(drv, async () => (await q(`select payment_ticket($1) t`, [tp.id]))[0].t.code);
+ok(/^T[0-9A-F]{10}$/.test(code), 'ticket papier imprimé avec un code');
+await as(drv, async () => {
+  const r1 = (await q(`select validate_go_pass($1,$2) v`, [code.toLowerCase(), asg]))[0].v;
+  const r2 = (await q(`select validate_go_pass($1,$2) v`, [code, asg]))[0].v;
+  ok(r1.ok && r2.ok, 'lecteur de tickets : validation puis correspondance');
+});
+ok((await q(`select count(*)::int n from journal_entries where payment_id=$1`, [tp.id]))[0].n === 1, 'encaissement passé en comptabilité');
+const jl = (await q(`select sum(debit)::numeric d, sum(credit)::numeric c from journal_lines l join journal_entries e on e.id=l.entry_id where e.payment_id=$1`, [tp.id]))[0];
+ok(Number(jl.d) === 150 && Number(jl.c) === 150, 'écriture équilibrée (débit = crédit)');
+
+// AVI
+await db.exec(`set role anon`);
+const board = (await q(`select avi_board((select id from stops where code='GAR')) b`))[0].b;
+ok(board.departures.length === 1 && board.departures[0].code === '10' && board.departures[0].stops.length === 8, 'écran AVI : prochains passages et thermomètre de ligne');
+await db.exec(`reset role`);
+
+// Régie publicitaire
+await as(adm, async () => {
+  await q(`insert into ad_campaigns (company_id, advertiser_id, title, media_url, cpm, target_modes) values ($1,$2,'Hôtel Résidence','https://exemple/ad.jpg',5000,'{taxi}')`, [COMPANY, venue]);
+});
+await db.exec(`set role anon`);
+const pl = (await q(`select tablet_playlist($1, 1.61, 16.05) p`, [dev.tab.token]))[0].p;
+ok(pl.ads.length === 1, 'tablette : programme publicitaire ciblé sur le taxi');
+ok((await q(`select tablet_log($1, $2::uuid[]) n`, [dev.tab.token, '{' + pl.ads[0].id + '}']))[0].n === 1, 'diffusion enregistrée');
+await db.exec(`reset role`);
+
+// Facturation du mois
+await q(`update ride_requests set completed_at = date_trunc('month', now()) + interval '2 days' where source='kiosk'`);
+await q(`update ad_impressions set at = date_trunc('month', now()) + interval '3 days'`);
+const nInv = await as(adm, async () => (await q(`select generate_invoices($1, date_trunc('month', now())::date) n`, [COMPANY]))[0].n);
+const inv = (await q(`select * from invoices`))[0];
+ok(nInv === 1 && Number(inv.total_ttc) > 0, `facture du partenaire générée (${inv.number}, ${inv.total_ttc} XAF TTC)`);
+
 
 console.log(fails ? `\n${fails} échec(s)` : '\nTous les tests passent');
 process.exit(fails ? 1 : 0);

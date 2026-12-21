@@ -1,7 +1,7 @@
 // Crée ou invite un compte et lui attribue un rôle.
 // Super admin : tout rôle. Administrateur de compagnie : régulateur, chauffeur ou admin de SA compagnie.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { cors, json } from '../_shared/cors.ts';
+import { cors, json } from './cors.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });

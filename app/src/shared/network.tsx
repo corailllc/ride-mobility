@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery, useApp, useAction, Table, Badge, Modal, Form, opts, enumOpts } from './ui';
 import { MapView } from './map';
 import { MODES, MODE_LABEL, STATUS_LABEL, FARE_TYPE_LABEL, money } from './labels';
@@ -83,3 +83,89 @@ export const passCols = [{ key: 'name', label: 'Abonnement' }, { key: 'city_name
   { key: 'modes', label: 'Modes', render: (r: any) => (r.modes ?? []).map((m: string) => MODE_LABEL[m]).join(', ') },
   { key: 'status', label: 'Statut', render: (r: any) => <Badge v={r.status} /> }];
 
+
+/** Éditeur de tracé : lignes d'une compagnie (line_stops) ou tracés de référence (line_template_stops). */
+export function RouteEditor({ line, onClose, template = false }: { line: any; onClose: () => void; template?: boolean }) {
+  const T = template ? 'line_template_stops' : 'line_stops';
+  const K = template ? 'template_id' : 'line_id';
+  const { api } = useApp();
+  const act = useAction();
+  const stops = useQuery((a) => a.select('stops', { eq: { city_id: line.city_id }, order: 'name' }), [line.city_id]).data;
+  const cur = useQuery((a) => a.select(T, { eq: { [K]: line.id }, order: 'seq' }), [line.id]).data;
+  const [seq, setSeq] = useState<any[] | null>(null);
+  const list = seq ?? cur?.map((s) => ({ stop_id: s.stop_id, km: s.km, minutes: s.minutes })) ?? null;
+  const byId = useMemo(() => Object.fromEntries((stops ?? []).map((s) => [s.id, s])), [stops]);
+  const set = (i: number, k: string, v: any) => setSeq(list!.map((x, j) => j === i ? { ...x, [k]: v } : x));
+  const move = (i: number, d: number) => { const a = [...list!]; const [x] = a.splice(i, 1); a.splice(i + d, 0, x); setSeq(a); };
+  const add = (id: string) => {
+    if (!id) return;
+    const last = list!.at(-1); const s = byId[id]; const p = last && byId[last.stop_id];
+    const km = p ? Math.round((Number(last!.km) + dist(p, s)) * 100) / 100 : 0;
+    setSeq([...list!, { stop_id: id, km, minutes: p ? Math.round(Number(last!.minutes) + (km - Number(last!.km)) * 2.2) : 0 }]);
+  };
+  const save = async () => {
+    const r = await act(async () => {
+      await api.remove(T, { [K]: line.id });
+      if (list!.length) await api.insert(T, list!.map((x, i) => ({ [K]: line.id, seq: i, stop_id: x.stop_id, km: Number(x.km), minutes: Number(x.minutes) })));
+      return true;
+    }, 'Tracé enregistré');
+    if (r) onClose();
+  };
+  const c = stops?.[0];
+  return (
+    <Modal title={`Tracé · ligne ${line.code}`} onClose={onClose} wide>
+      {c && list && <MapView center={[c.lat, c.lng]} height={260} fit
+        lines={[{ id: 'l', color: line.color, points: list.map((x) => [byId[x.stop_id]?.lat, byId[x.stop_id]?.lng] as [number, number]).filter((p) => p[0]) }]}
+        points={(stops ?? []).map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, label: s.name, kind: list.some((x) => x.stop_id === s.id) ? 'hub' : 'stop', color: line.color }))}
+        onPoint={add} />}
+      {!list && <p className="muted">Chargement du tracé…</p>}
+      <p className="muted" style={{ margin: 0 }}>Cliquez sur un arrêt de la carte ou choisissez-le dans la liste pour l’ajouter en bout de ligne. Les km sont estimés à vol d’oiseau ×1,3 ; corrigez-les si besoin.</p>
+      <div className="table-wrap"><table>
+        <thead><tr><th>#</th><th>Arrêt</th><th>Km</th><th>Minutes</th><th></th></tr></thead>
+        <tbody>{(list ?? []).map((x, i) => (
+          <tr key={i}><td>{i + 1}</td><td>{byId[x.stop_id]?.name ?? '…'}</td>
+            <td><input type="number" step="0.01" value={x.km} onChange={(e) => set(i, 'km', e.target.value)} style={{ width: 90 }} /></td>
+            <td><input type="number" value={x.minutes} onChange={(e) => set(i, 'minutes', e.target.value)} style={{ width: 80 }} /></td>
+            <td className="row"><button className="btn sm" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+              <button className="btn sm" disabled={i === list!.length - 1} onClick={() => move(i, 1)}>↓</button>
+              <button className="btn sm danger" onClick={() => setSeq(list!.filter((_, j) => j !== i))}>×</button></td></tr>))}
+        </tbody></table></div>
+      <div className="row">
+        <select onChange={(e) => { add(e.target.value); e.target.value = ''; }} style={{ maxWidth: 320 }} aria-label="Ajouter un arrêt">
+          <option value="">+ Ajouter un arrêt…</option>
+          {(stops ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <span style={{ flex: 1 }} />
+        <button className="btn primary" onClick={save} disabled={!list}>Enregistrer le tracé</button>
+      </div>
+    </Modal>
+  );
+}
+const dist = (a: any, b: any) => {
+  const R = 6371, t = Math.PI / 180;
+  const h = Math.sin((b.lat - a.lat) * t / 2) ** 2 + Math.cos(a.lat * t) * Math.cos(b.lat * t) * Math.sin((b.lng - a.lng) * t / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h)) * 1.3;
+};
+
+
+/** Carte d'une ville : lignes des compagnies, ou à défaut les tracés de référence prêts */
+export function NetworkMap({ city, height = 360, live = [] as any[] }: { city: any; height?: number; live?: any[] }) {
+  const lines = useQuery((a) => a.select('v_lines', { eq: { city_id: city.id } }), [city.id], ['lines']).data ?? [];
+  const ls = useQuery((a) => a.select('v_line_stops', { order: 'seq' }), [], ['line_stops']).data ?? [];
+  const tpl = useQuery((a) => a.select('v_line_templates', { eq: { city_id: city.id } }), [city.id], ['line_templates']).data ?? [];
+  const ts = useQuery((a) => a.select('v_line_template_stops', { order: 'seq' }), [], ['line_template_stops']).data ?? [];
+  const stops = useQuery((a) => a.select('stops', { eq: { city_id: city.id } }), [city.id], ['stops']).data ?? [];
+  const useTpl = lines.length === 0;
+  const src = useTpl ? tpl : lines;
+  const pts = useTpl ? ts.filter((s) => s.template_id && tpl.some((t) => t.id === s.template_id)) : ls;
+  const key = useTpl ? 'template_id' : 'line_id';
+  return (
+    <>
+      <MapView center={[city.lat, city.lng]} zoom={13} height={height} fit
+        lines={src.map((l: any) => ({ id: l.id, color: l.color, label: 'Ligne ' + l.code,
+          points: pts.filter((s: any) => s[key] === l.id).map((s: any) => [s.lat, s.lng] as [number, number]) }))}
+        points={[...stops.map((s: any) => ({ id: s.id, lat: s.lat, lng: s.lng, label: s.name, kind: (s.is_hub ? 'hub' : 'stop') as any })), ...live]} />
+      {useTpl && tpl.length > 0 && <p className="muted" style={{ margin: '8px 0 0' }}>Tracés de référence prêts : ils deviennent les lignes de la compagnie dès qu’elle est rattachée à {city.name}.</p>}
+    </>
+  );
+}

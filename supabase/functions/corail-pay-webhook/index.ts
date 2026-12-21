@@ -17,8 +17,10 @@ function same(a: string, b: string) {
 }
 
 Deno.serve(async (req) => {
+  const secret = Deno.env.get('CORAIL_PAY_WEBHOOK_SECRET');
+  if (!secret) return new Response('non configuré', { status: 503 });
   const raw = await req.text();
-  const expected = await hmac(Deno.env.get('CORAIL_PAY_WEBHOOK_SECRET')!, raw);
+  const expected = await hmac(secret, raw);
   if (!same(expected, req.headers.get('X-CorailPay-Signature') ?? '')) return new Response('signature invalide', { status: 401 });
 
   const { event, data } = JSON.parse(raw);

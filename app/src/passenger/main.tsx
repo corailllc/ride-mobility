@@ -42,6 +42,9 @@ function Home({ city, onTab, onPay }: { city: any; onTab: (t: Tab) => void; onPa
   const stops = useQuery((a) => a.select('stops', { eq: { city_id: city.id, status: 'active' }, order: 'name' }), [city.id]).data ?? [];
   const lines = useQuery((a) => a.select('v_lines', { eq: { city_id: city.id, status: 'active' } }), [city.id]).data ?? [];
   const ls = useQuery((a) => a.select('v_line_stops', { order: 'seq' })).data ?? [];
+  // Avant l'arrivée d'une compagnie, la carte montre les tracés de référence prêts
+  const tpl = useQuery((a) => a.select('v_line_templates', { eq: { city_id: city.id, status: 'active' } }), [city.id]).data ?? [];
+  const ts = useQuery((a) => a.select('v_line_template_stops', { order: 'seq' })).data ?? [];
   const veh = useQuery((a) => a.select('vehicles', { eq: { status: 'in_service' } }), [], ['vehicles']).data ?? [];
   const ride = useQuery((a) => a.select('v_rides', { eq: { passenger_id: uid! }, order: 'requested_at', desc: true, limit: 1 }), [uid], ['ride_requests']);
   const [search, setSearch] = useState<{ mode?: string; to?: any } | null>(null);
@@ -49,8 +52,12 @@ function Home({ city, onTab, onPay }: { city: any; onTab: (t: Tab) => void; onPa
   const active = ride.data?.[0] && (!['completed', 'cancelled'].includes(ride.data[0].status) || (ride.data[0].status === 'completed' && !ride.data[0].payment_id))
     ? ride.data[0] : null;
 
-  const mapLines = lines.map((l) => ({ id: l.id, color: l.color, label: 'Ligne ' + l.code,
-    points: ls.filter((s) => s.line_id === l.id).map((s) => [s.lat, s.lng] as [number, number]) }));
+  const mapLines = lines.length
+    ? lines.map((l) => ({ id: l.id, color: l.color, label: 'Ligne ' + l.code,
+        points: ls.filter((s) => s.line_id === l.id).map((s) => [s.lat, s.lng] as [number, number]) }))
+    : tpl.map((t) => ({ id: t.id, color: t.color, label: `Ligne ${t.code} · bientôt`,
+        points: ts.filter((s) => s.template_id === t.id).map((s) => [s.lat, s.lng] as [number, number]) }));
+  const open = (m: string) => m !== 'train' && (!(city.launch_modes ?? []).length || city.launch_modes.includes(m));
   const hubs = stops.filter((s) => s.is_hub);
   return (
     <>
@@ -60,6 +67,8 @@ function Home({ city, onTab, onPay }: { city: any; onTab: (t: Tab) => void; onPa
         <button className="round" onClick={() => onTab('pass')} aria-label="Mes titres">🔔</button>
       </header>
       <button className="search" onClick={() => setSearch({})}><span>⌕</span>Où voulez-vous aller ?</button>
+      {!lines.length && tpl.length > 0 && <div className="soon-card"><b>Bientôt à {city.name}</b>
+        <small>Lignes {tpl.map((t) => t.code).join(' et ')} en préparation{(city.launch_modes ?? []).includes('taxi') ? ' · le taxi est déjà disponible' : ''}</small></div>}
       {active && <RideStatus r={active} onPay={onPay} reload={ride.reload} />}
       <div className="pax-map">
         <MapView center={[city.lat, city.lng]} zoom={14} lines={mapLines} fit
@@ -79,9 +88,9 @@ function Home({ city, onTab, onPay }: { city: any; onTab: (t: Tab) => void; onPa
       <h2 className="pax-h2">Choisissez votre mode</h2>
       <div className="modes">
         {(['bus', 'taxi', 'navette', 'train'] as const).map((m) => (
-          <button key={m} className={'mode-b' + (m === 'train' ? ' soon' : '')} style={{ ['--c' as any]: MODE_COLOR[m] }}
-            onClick={() => m !== 'train' && setSearch({ mode: m })} disabled={m === 'train'}>
-            <i><ModeIcon m={m} /></i>{m === 'navette' ? 'Navette' : MODE_LABEL[m]}{m === 'train' && <small>bientôt</small>}
+          <button key={m} className={'mode-b' + (!open(m) ? ' soon' : '')} style={{ ['--c' as any]: MODE_COLOR[m] }}
+            onClick={() => open(m) && setSearch({ mode: m })} disabled={!open(m)}>
+            <i><ModeIcon m={m} /></i>{m === 'navette' ? 'Navette' : MODE_LABEL[m]}{!open(m) && <small>bientôt</small>}
           </button>))}
       </div>
       {search && <Search city={city} stops={stops} me={me} init={search} onClose={() => setSearch(null)} onPay={onPay} onTab={onTab} reloadRide={ride.reload} />}
@@ -177,7 +186,7 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
                 <small>{r.minutes} min · {r.stops_count} arrêts · {Number(r.km).toFixed(1)} km · correspondances gratuites 90 min</small>
                 <button className="cta" onClick={() => { onClose(); onTab('pass'); }}>Voyager avec mon Go Pass</button>
               </div>))}
-            {showBus && routes?.length === 0 && <p className="muted">Pas de ligne directe entre ces deux arrêts.</p>}
+            {showBus && routes?.length === 0 && <p className="muted">Pas de ligne de bus en service entre ces deux arrêts pour l’instant.</p>}
             {showTaxi && (
               <div className="opt" style={{ ['--c' as any]: MODE_COLOR.taxi }}>
                 <div className="row between"><b>Ride Taxi</b><span>{taxi != null ? money(taxi) : '…'}</span></div>

@@ -1,11 +1,27 @@
 -- Comptes et activité de démonstration (mode démo uniquement, jamais en production)
+-- Compagnie de démonstration : son rattachement à Ouesso crée automatiquement
+-- les lignes 10 et 11 à partir des tracés de référence.
+insert into companies (id, country_id, name, contact_email, modes) values
+ ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000000c9',
+  'Ride Mobility Ouesso', 'contacts@corail-holding.com', '{bus,taxi}');
+insert into company_cities values ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001');
+insert into corail_pay_accounts (company_id, merchant_id, environment, enabled) values
+ ('00000000-0000-0000-0000-00000000a001', 'RIDE-OUESSO-SANDBOX', 'sandbox', true);
+
+insert into vehicles (company_id, city_id, mode, fleet_number, model, energy, capacity, battery_pct)
+select '00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001', 'bus',
+       'RB-' || lpad(n::text, 3, '0'), 'Yutong E12 (à confirmer par appel d’offres)', 'electric', 80, 100
+from generate_series(1, 19) n;
+insert into vehicles (company_id, city_id, mode, fleet_number, model, energy, capacity) values
+ ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001', 'taxi', 'RT-001', 'Berline électrique', 'electric', 4),
+ ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001', 'taxi', 'RT-002', 'Berline électrique', 'electric', 4);
+
 insert into auth.users (id, email, raw_user_meta_data) values
  ('00000000-0000-0000-0000-0000000000a1', 'jack@corail-holding.com', '{"full_name":"Jack Ondze · Corail LLC"}'),
  ('00000000-0000-0000-0000-0000000000a2', 'admin@ride-ouesso.cg', '{"full_name":"Admin Ride Ouesso"}'),
  ('00000000-0000-0000-0000-0000000000a3', 'regulation@ride-ouesso.cg', '{"full_name":"Régulation Ouesso"}'),
  ('00000000-0000-0000-0000-0000000000d1', 'bus@ride-ouesso.cg', '{"full_name":"Patrick Mabiala"}'),
  ('00000000-0000-0000-0000-0000000000d2', 'taxi@ride-ouesso.cg', '{"full_name":"Grâce Okemba"}'),
- ('00000000-0000-0000-0000-0000000000d3', 'navette@ride-ouesso.cg', '{"full_name":"Serge Ibara"}'),
  ('00000000-0000-0000-0000-0000000000d4', 'bus2@ride-ouesso.cg', '{"full_name":"Alain Ngoma"}'),
  ('00000000-0000-0000-0000-0000000000d5', 'bus3@ride-ouesso.cg', '{"full_name":"Chancel Itoua"}'),
  ('00000000-0000-0000-0000-0000000000e1', 'voyageur@exemple.cg', '{"full_name":"Merveille Nkounkou"}');
@@ -23,22 +39,21 @@ update profiles set phone = '+242 05 000 00 00', city_id = '00000000-0000-0000-0
 insert into drivers (id, company_id, modes, license_no, license_expiry) values
  ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-00000000a001', '{bus}', 'CG-D-10421', '2028-06-30'),
  ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-00000000a001', '{taxi}', 'CG-B-55310', '2027-11-30'),
- ('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-00000000a001', '{navette}', 'CG-NAV-0087', '2029-01-31'),
  ('00000000-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-00000000a001', '{bus}', 'CG-D-10988', '2028-02-28'),
  ('00000000-0000-0000-0000-0000000000d5', '00000000-0000-0000-0000-00000000a001', '{bus}', 'CG-D-11002', '2027-09-30');
 
 -- Services du jour
 insert into assignments (company_id, driver_id, vehicle_id, line_id, starts_at, ends_at, status, started_at)
-select '00000000-0000-0000-0000-00000000a001', d, (select id from vehicles where fleet_number = v), l::uuid,
+select '00000000-0000-0000-0000-00000000a001', d, (select id from vehicles where fleet_number = v),
+       (select id from lines where code = l and company_id = '00000000-0000-0000-0000-00000000a001'),
        (date_trunc('day', now() at time zone 'Africa/Brazzaville') + interval '5 hours') at time zone 'Africa/Brazzaville',
        (date_trunc('day', now() at time zone 'Africa/Brazzaville') + interval '22 hours') at time zone 'Africa/Brazzaville', s::assignment_status,
        case when s = 'in_progress' then now() - interval '2 hours' end
 from (values
-  ('00000000-0000-0000-0000-0000000000d1'::uuid, 'RB-001', '00000000-0000-0000-0000-00000000c010', 'planned'),
+  ('00000000-0000-0000-0000-0000000000d1'::uuid, 'RB-001', '10', 'planned'),
   ('00000000-0000-0000-0000-0000000000d2'::uuid, 'RT-001', null, 'planned'),
-  ('00000000-0000-0000-0000-0000000000d3'::uuid, 'RN-001', null, 'planned'),
-  ('00000000-0000-0000-0000-0000000000d4'::uuid, 'RB-002', '00000000-0000-0000-0000-00000000c010', 'in_progress'),
-  ('00000000-0000-0000-0000-0000000000d5'::uuid, 'RB-003', '00000000-0000-0000-0000-00000000c011', 'in_progress')
+  ('00000000-0000-0000-0000-0000000000d4'::uuid, 'RB-002', '10', 'in_progress'),
+  ('00000000-0000-0000-0000-0000000000d5'::uuid, 'RB-003', '11', 'in_progress')
 ) x(d, v, l, s);
 
 update vehicles set status = 'in_service', last_lat = 1.6097, last_lng = 16.0488, last_seen_at = now(), battery_pct = 74

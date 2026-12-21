@@ -5,7 +5,7 @@ import {
   AppRoot, ConsoleLayout, Resource, useRoute, useQuery, useApp, useAction, Table, Badge, Stat,
   Modal, Form, opts, enumOpts, type NavItem,
 } from '../shared/ui';
-import { StopsPage, STATUS, MODE_OPTS, fareFields, fareCols, passFields, passCols } from '../shared/network';
+import { StopsPage, CityPicker, RouteEditor, NetworkMap, STATUS, MODE_OPTS, fareFields, fareCols, passFields, passCols } from '../shared/network';
 import {
   MODES, MODE_LABEL, STATUS_LABEL, FARE_TYPE_LABEL, ROLE_LABEL, money, dateTime, PURPOSE_LABEL,
 } from '../shared/labels';
@@ -17,7 +17,7 @@ const NAV: NavItem[] = [
   { id: 'villes', label: 'Villes', icon: '🏙', group: 'Référentiel' },
   { id: 'arrets', label: 'Arrêts', icon: '📍', group: 'Réseau' },
   { id: 'correspondances', label: 'Correspondances', icon: '⇄', group: 'Réseau' },
-  { id: 'lignes', label: 'Lignes (lecture)', icon: '〰', group: 'Réseau' },
+  { id: 'lignes', label: 'Lignes et tracés', icon: '〰', group: 'Réseau' },
   { id: 'tarifs', label: 'Tarifs des villes', icon: '₣', group: 'Tarification' },
   { id: 'abonnements', label: 'Abonnements', icon: '🎫', group: 'Tarification' },
   { id: 'corailpay', label: 'Corail Pay', icon: '💳', group: 'Paiements' },
@@ -139,11 +139,16 @@ function Cities() {
   return <Resource title="Villes" intro="Les villes créées par Corail ou proposées par une compagnie (brouillon). Passez une ville en « Actif » pour l’ouvrir aux voyageurs."
     view="v_cities" table="cities" order="name"
     cols={[{ key: 'name', label: 'Ville' }, { key: 'country_name', label: 'Pays' }, { key: 'stops_count', label: 'Arrêts' },
-      { key: 'lines_count', label: 'Lignes' }, { key: 'created_by_name', label: 'Proposée par', render: (r) => r.created_by_name ?? 'Corail LLC' },
+      { key: 'templates_count', label: 'Tracés prêts' }, { key: 'lines_count', label: 'Lignes exploitées' },
+      { key: 'operators_count', label: 'Compagnies' },
+      { key: 'launch_modes', label: 'Lancement', render: (r) => (r.launch_modes ?? []).map((m: string) => MODE_LABEL[m]).join(' + ') || '—' },
+      { key: 'created_by_name', label: 'Proposée par', render: (r) => r.created_by_name ?? 'Corail LLC' },
       { key: 'status', label: 'Statut', render: (r) => <Badge v={r.status} /> }]}
     fields={[{ key: 'name', label: 'Nom', required: true }, { key: 'country_id', label: 'Pays', type: 'select', options: opts(countries), required: true },
       { key: 'lat', label: 'Latitude du centre', type: 'number', required: true }, { key: 'lng', label: 'Longitude du centre', type: 'number', required: true },
-      { key: 'status', label: 'Statut', type: 'select', options: STATUS }]}
+      { key: 'status', label: 'Statut', type: 'select', options: STATUS },
+      { key: 'launch_note', label: 'Note de lancement' },
+      { key: 'launch_modes', label: 'Modes ouverts au lancement', type: 'multi', options: MODE_OPTS }]}
     defaults={{ status: 'draft' }} />;
 }
 
@@ -162,14 +167,52 @@ function Transfers() {
 }
 
 function Lines() {
-  const l = useQuery((a) => a.select('v_lines', { order: 'code' }), [], ['lines']).data;
+  const { api } = useApp();
+  const act = useAction();
+  const { cities } = useRefData();
+  const [city, setCity] = useState('');
+  const best = [...(cities ?? [])].sort((a, b) => (b.templates_count ?? 0) - (a.templates_count ?? 0))[0];
+  const cid = city || best?.id || '';
+  const c = cities?.find((x) => x.id === cid);
+  const tpl = useQuery((a) => cid ? a.select('v_line_templates', { eq: { city_id: cid }, order: 'code' }) : Promise.resolve([]), [cid], ['line_templates', 'line_template_stops']);
+  const l = useQuery((a) => cid ? a.select('v_lines', { eq: { city_id: cid }, order: 'code' }) : Promise.resolve([]), [cid], ['lines']).data;
+  const [edit, setEdit] = useState<any | null>(null);
+  const [route, setRoute] = useState<any | null>(null);
+  const F = [{ key: 'code', label: 'Indice', required: true }, { key: 'name', label: 'Nom', required: true },
+    { key: 'mode', label: 'Mode', type: 'select' as const, options: MODE_OPTS, required: true }, { key: 'color', label: 'Couleur', type: 'color' as const },
+    { key: 'headway_peak_min', label: 'Fréquence en pointe (min)', type: 'number' as const },
+    { key: 'headway_offpeak_min', label: 'Fréquence en creux (min)', type: 'number' as const },
+    { key: 'first_departure', label: 'Premier départ', type: 'time' as const }, { key: 'last_departure', label: 'Dernier départ', type: 'time' as const },
+    { key: 'fleet_needed', label: 'Véhicules nécessaires', type: 'number' as const }, { key: 'source', label: 'Source du tracé' },
+    { key: 'status', label: 'Statut', type: 'select' as const, options: STATUS }];
+  const save = async (v: any) => {
+    const r = await act(() => edit.id ? api.update('line_templates', { id: edit.id }, v) : api.insert('line_templates', { ...v, city_id: cid }), 'Tracé enregistré');
+    if (r) { setEdit(null); tpl.reload(); }
+  };
   return (
-    <section className="page"><header className="page-head"><div><h1>Lignes</h1>
-      <p className="muted">Les lignes sont créées par chaque compagnie dans sa console. Vue en lecture seule.</p></div></header>
-      <Table rows={l} cols={[{ key: 'code', label: 'Ligne', render: (r) => <span className="pill" style={{ background: r.color }}>{r.code}</span> },
-        { key: 'name', label: 'Nom' }, { key: 'city_name', label: 'Ville' }, { key: 'mode', label: 'Mode', render: (r) => MODE_LABEL[r.mode] },
-        { key: 'stops_count', label: 'Arrêts' }, { key: 'length_km', label: 'Longueur', render: (r) => r.length_km ? r.length_km + ' km' : '—' },
-        { key: 'status', label: 'Statut', render: (r) => <Badge v={r.status} /> }]} />
+    <section className="page">
+      <header className="page-head"><div><h1>Lignes et tracés</h1>
+        <p className="muted">Les tracés de référence sont préparés par Corail pour chaque ville. Quand une compagnie est rattachée à la ville, ils deviennent automatiquement ses lignes.</p></div>
+        <div className="row"><CityPicker value={cid} onChange={setCity} cities={cities} />
+          <button className="btn primary" onClick={() => setEdit({ mode: 'bus', color: '#3f9446', status: 'active', headway_peak_min: 10, headway_offpeak_min: 20, first_departure: '05:30', last_departure: '21:30' })}>+ Nouveau tracé</button></div></header>
+      {c && <div className="card"><h2>{c.name}{c.launch_note ? ' · ' + c.launch_note : ''}</h2><NetworkMap key={cid} city={c} height={380} /></div>}
+      <div className="card"><h2>Tracés de référence</h2>
+        <Table rows={tpl.data} onRow={setEdit} empty="Aucun tracé préparé pour cette ville" cols={[
+          { key: 'code', label: 'Ligne', render: (r) => <span className="pill" style={{ background: r.color }}>{r.code}</span> },
+          { key: 'name', label: 'Nom' }, { key: 'mode', label: 'Mode', render: (r) => MODE_LABEL[r.mode] },
+          { key: 'stops_count', label: 'Arrêts' }, { key: 'length_km', label: 'Longueur', render: (r) => r.length_km ? r.length_km + ' km' : '—' },
+          { key: 'headway_peak_min', label: 'Pointe / creux', render: (r) => `${r.headway_peak_min} / ${r.headway_offpeak_min} min` },
+          { key: 'fleet_needed', label: 'Véhicules' }, { key: 'status', label: 'Statut', render: (r) => <Badge v={r.status} /> },
+          { key: 'act', label: '', render: (r) => <button className="btn sm" onClick={(e) => { e.stopPropagation(); setRoute(r); }}>Tracé</button> }]} />
+      </div>
+      <div className="card"><h2>Lignes exploitées par les compagnies</h2>
+        <Table rows={l} empty="Aucune compagnie n’exploite encore cette ville : les tracés ci-dessus seront créés à son rattachement." cols={[
+          { key: 'code', label: 'Ligne', render: (r) => <span className="pill" style={{ background: r.color }}>{r.code}</span> },
+          { key: 'name', label: 'Nom' }, { key: 'mode', label: 'Mode', render: (r) => MODE_LABEL[r.mode] },
+          { key: 'stops_count', label: 'Arrêts' }, { key: 'status', label: 'Statut', render: (r) => <Badge v={r.status} /> }]} />
+      </div>
+      {edit && <Modal title={edit.id ? 'Tracé ' + edit.code : 'Nouveau tracé'} onClose={() => setEdit(null)} wide><Form fields={F} initial={edit} onSubmit={save} /></Modal>}
+      {route && <RouteEditor line={route} template onClose={() => { setRoute(null); tpl.reload(); }} />}
     </section>
   );
 }

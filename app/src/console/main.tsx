@@ -2,11 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../shared/ui.css';
 import {
-  AppRoot, ConsoleLayout, Resource, useRoute, useQuery, useApp, useAction, Table, Badge, Stat,
+  AppRoot, ConsoleLayout, Resource, useRoute, useQuery, useApp, useAction, useToast, Table, Badge, Stat,
   Modal, Form, opts, enumOpts, type NavItem,
 } from '../shared/ui';
 import { MapView } from '../shared/map';
-import { StopsPage, STATUS, MODE_OPTS, fareFields, fareCols, passFields, passCols } from '../shared/network';
+import { StopsPage, RouteEditor, NetworkMap, STATUS, MODE_OPTS, fareFields, fareCols, passFields, passCols } from '../shared/network';
 import { MODES, MODE_LABEL, ENERGY_LABEL, STATUS_LABEL, ROLE_LABEL, money, dateTime, time, today, PURPOSE_LABEL } from '../shared/labels';
 
 const NAV: NavItem[] = [
@@ -243,6 +243,8 @@ function Lines() {
   const l = useQuery((a) => a.select('v_lines', { eq: { company_id: cid }, order: 'code' }), [cid], ['lines', 'line_stops']);
   const [edit, setEdit] = useState<any | null>(null);
   const [route, setRoute] = useState<any | null>(null);
+  const toast = useToast();
+  const useToastMsg = (n: number) => toast(n ? `${n} ligne(s) créée(s) à partir des tracés Corail` : 'Toutes les lignes de référence sont déjà présentes');
   const F = [{ key: 'code', label: 'Indice', required: true }, { key: 'name', label: 'Nom', required: true },
     { key: 'city_id', label: 'Ville', type: 'select' as const, options: opts(cities), required: true },
     { key: 'mode', label: 'Mode', type: 'select' as const, options: enumOpts(MODE_LABEL, ['bus', 'tram', 'train', 'navette']), required: true },
@@ -258,7 +260,9 @@ function Lines() {
   return (
     <section className="page">
       <header className="page-head"><div><h1>Lignes</h1><p className="muted">Créez une ligne, puis définissez son tracé arrêt par arrêt.</p></div>
-        <button className="btn primary" onClick={() => setEdit({ mode: 'bus', color: '#3f9446', status: 'draft', city_id: cities?.[0]?.id, headway_peak_min: 10, headway_offpeak_min: 20, first_departure: '05:30', last_departure: '21:30' })}>+ Nouvelle ligne</button></header>
+        <div className="row">
+        <button className="btn" onClick={async () => { let n = 0; for (const ci of cities ?? []) n += (await act(() => api.rpc('apply_line_templates', { p_company: cid, p_city: ci.id }))) ?? 0; useToastMsg(n); l.reload(); }}>Importer les tracés de référence</button>
+        <button className="btn primary" onClick={() => setEdit({ mode: 'bus', color: '#3f9446', status: 'draft', city_id: cities?.[0]?.id, headway_peak_min: 10, headway_offpeak_min: 20, first_departure: '05:30', last_departure: '21:30' })}>+ Nouvelle ligne</button></div></header>
       <Table rows={l.data} onRow={setEdit} cols={[{ key: 'code', label: 'Ligne', render: (r) => <span className="pill" style={{ background: r.color }}>{r.code}</span> },
         { key: 'name', label: 'Nom' }, { key: 'city_name', label: 'Ville' }, { key: 'mode', label: 'Mode', render: (r) => MODE_LABEL[r.mode] },
         { key: 'stops_count', label: 'Arrêts' }, { key: 'length_km', label: 'Longueur', render: (r) => r.length_km ? r.length_km + ' km' : '—' },
@@ -273,66 +277,6 @@ function Lines() {
     </section>
   );
 }
-
-function RouteEditor({ line, onClose }: { line: any; onClose: () => void }) {
-  const { api } = useApp();
-  const act = useAction();
-  const stops = useQuery((a) => a.select('stops', { eq: { city_id: line.city_id }, order: 'name' }), [line.city_id]).data;
-  const cur = useQuery((a) => a.select('line_stops', { eq: { line_id: line.id }, order: 'seq' }), [line.id]).data;
-  const [seq, setSeq] = useState<any[] | null>(null);
-  const list = seq ?? cur?.map((s) => ({ stop_id: s.stop_id, km: s.km, minutes: s.minutes })) ?? null;
-  const byId = useMemo(() => Object.fromEntries((stops ?? []).map((s) => [s.id, s])), [stops]);
-  const set = (i: number, k: string, v: any) => setSeq(list!.map((x, j) => j === i ? { ...x, [k]: v } : x));
-  const move = (i: number, d: number) => { const a = [...list!]; const [x] = a.splice(i, 1); a.splice(i + d, 0, x); setSeq(a); };
-  const add = (id: string) => {
-    if (!id) return;
-    const last = list!.at(-1); const s = byId[id]; const p = last && byId[last.stop_id];
-    const km = p ? Math.round((Number(last!.km) + dist(p, s)) * 100) / 100 : 0;
-    setSeq([...list!, { stop_id: id, km, minutes: p ? Math.round(Number(last!.minutes) + (km - Number(last!.km)) * 2.2) : 0 }]);
-  };
-  const save = async () => {
-    const r = await act(async () => {
-      await api.remove('line_stops', { line_id: line.id });
-      if (list!.length) await api.insert('line_stops', list!.map((x, i) => ({ line_id: line.id, seq: i, stop_id: x.stop_id, km: Number(x.km), minutes: Number(x.minutes) })));
-      return true;
-    }, 'Tracé enregistré');
-    if (r) onClose();
-  };
-  const c = stops?.[0];
-  return (
-    <Modal title={`Tracé · ligne ${line.code}`} onClose={onClose} wide>
-      {c && list && <MapView center={[c.lat, c.lng]} height={260} fit
-        lines={[{ id: 'l', color: line.color, points: list.map((x) => [byId[x.stop_id]?.lat, byId[x.stop_id]?.lng] as [number, number]).filter((p) => p[0]) }]}
-        points={(stops ?? []).map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, label: s.name, kind: list.some((x) => x.stop_id === s.id) ? 'hub' : 'stop', color: line.color }))}
-        onPoint={add} />}
-      {!list && <p className="muted">Chargement du tracé…</p>}
-      <p className="muted" style={{ margin: 0 }}>Cliquez sur un arrêt de la carte ou choisissez-le dans la liste pour l’ajouter en bout de ligne. Les km sont estimés à vol d’oiseau ×1,3 ; corrigez-les si besoin.</p>
-      <div className="table-wrap"><table>
-        <thead><tr><th>#</th><th>Arrêt</th><th>Km</th><th>Minutes</th><th></th></tr></thead>
-        <tbody>{(list ?? []).map((x, i) => (
-          <tr key={i}><td>{i + 1}</td><td>{byId[x.stop_id]?.name ?? '…'}</td>
-            <td><input type="number" step="0.01" value={x.km} onChange={(e) => set(i, 'km', e.target.value)} style={{ width: 90 }} /></td>
-            <td><input type="number" value={x.minutes} onChange={(e) => set(i, 'minutes', e.target.value)} style={{ width: 80 }} /></td>
-            <td className="row"><button className="btn sm" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-              <button className="btn sm" disabled={i === list!.length - 1} onClick={() => move(i, 1)}>↓</button>
-              <button className="btn sm danger" onClick={() => setSeq(list!.filter((_, j) => j !== i))}>×</button></td></tr>))}
-        </tbody></table></div>
-      <div className="row">
-        <select onChange={(e) => { add(e.target.value); e.target.value = ''; }} style={{ maxWidth: 320 }} aria-label="Ajouter un arrêt">
-          <option value="">+ Ajouter un arrêt…</option>
-          {(stops ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <span style={{ flex: 1 }} />
-        <button className="btn primary" onClick={save} disabled={!list}>Enregistrer le tracé</button>
-      </div>
-    </Modal>
-  );
-}
-const dist = (a: any, b: any) => {
-  const R = 6371, t = Math.PI / 180;
-  const h = Math.sin((b.lat - a.lat) * t / 2) ** 2 + Math.cos(a.lat * t) * Math.cos(b.lat * t) * Math.sin((b.lng - a.lng) * t / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h)) * 1.3;
-};
 
 // ---------------------------------------------------------------------
 function Fares() {

@@ -4,10 +4,13 @@
 //   corps  : { merchant_id, amount, currency, reference, description, return_url, webhook_url }
 //   réponse: { id, checkout_url }
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { cors, json } from '../_shared/cors.ts';
+import { cors, json } from './cors.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (!Deno.env.get('CORAIL_PAY_API_URL') || !Deno.env.get('CORAIL_PAY_API_KEY')) {
+    return json({ error: 'Corail Pay n’est pas encore configuré sur le serveur' }, 503);
+  }
   const auth = req.headers.get('Authorization') ?? '';
   const user = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);

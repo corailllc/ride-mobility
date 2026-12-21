@@ -80,3 +80,5 @@ body { background: #1a1d1b; }
 .acct label { display: grid; gap: 4px; font-size: 14px; color: #c4cec7; }
 .cpay { display: grid; gap: 12px; justify-items: start; }
 .cpay-amt { font-size: 32px; color: #14243a; }
+.soon-card { background: #274a72; border-radius: 12px; padding: 12px; display: grid; }
+.soon-card small { color: #d3e0ee; }
