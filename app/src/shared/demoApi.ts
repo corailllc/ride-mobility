@@ -1,7 +1,7 @@
 import { PGliteWorker } from '@electric-sql/pglite/worker';
 import type { Api, DemoUser, Eq, Row, SelectOpts } from './api';
 
-const KEY = 'ride-demo-uid:' + (location.pathname.split('/').filter(Boolean).pop() ?? 'app');
+const KEY = 'ride-demo-uid:' + (location.pathname.split('/').filter((x) => x && x !== 'index.html').pop() ?? 'app');
 const ident = (s: string) => {
   if (!/^[a-z_][a-z0-9_]*$/.test(s)) throw new Error('Nom invalide : ' + s);
   return `"${s}"`;
