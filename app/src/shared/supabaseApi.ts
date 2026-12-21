@@ -1,0 +1,62 @@
+import { createClient } from '@supabase/supabase-js';
+import type { Api, Eq, Row, SelectOpts } from './api';
+
+export function createSupabaseApi(url: string, key: string): Api {
+  const sb = createClient(url, key);
+  let uid: string | null = null;
+  const listeners = new Set<(u: string | null) => void>();
+  sb.auth.getSession().then(({ data }) => { uid = data.session?.user.id ?? null; listeners.forEach((l) => l(uid)); });
+  sb.auth.onAuthStateChange((_e, s) => { uid = s?.user.id ?? null; listeners.forEach((l) => l(uid)); });
+
+  const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message); };
+  const applyEq = (q: any, eq?: Eq) => {
+    for (const [k, v] of Object.entries(eq ?? {})) q = v === null ? q.is(k, null) : q.eq(k, v);
+    return q;
+  };
+
+  return {
+    mode: 'supabase',
+    userId: () => uid,
+    onAuth(cb) { listeners.add(cb); cb(uid); return () => listeners.delete(cb); },
+    async signIn(email, password) { fail((await sb.auth.signInWithPassword({ email, password })).error); },
+    async signUp(email, password, full_name) {
+      fail((await sb.auth.signUp({ email, password, options: { data: { full_name } } })).error);
+    },
+    async signOut() { await sb.auth.signOut(); },
+
+    async select(table, o: SelectOpts = {}) {
+      let q: any = applyEq(sb.from(table).select('*'), o.eq);
+      for (const [k, v] of Object.entries(o.in ?? {})) q = q.in(k, v);
+      for (const [k, v] of Object.entries(o.gte ?? {})) q = q.gte(k, v);
+      if (o.order) q = q.order(o.order, { ascending: !o.desc });
+      if (o.limit) q = q.limit(o.limit);
+      const { data, error } = await q; fail(error); return data ?? [];
+    },
+    async insert(table, rows) {
+      const { data, error } = await sb.from(table).insert(rows as Row).select(); fail(error); return (data ?? []) as any;
+    },
+    async update(table, eq, patch) {
+      const { data, error } = await applyEq(sb.from(table).update(patch), eq).select(); fail(error); return data ?? [];
+    },
+    async remove(table, eq) { const { error } = await applyEq(sb.from(table).delete(), eq); fail(error); },
+    async rpc(fn, args = {}) { const { data, error } = await sb.rpc(fn, args); fail(error); return data as any; },
+
+    async invite(email, full_name, role, company_id) {
+      const { data, error } = await sb.functions.invoke('invite-user', { body: { email, full_name, role, company_id } });
+      fail(error); return data.user_id;
+    },
+    async checkout(payment_id) {
+      const { data, error } = await sb.functions.invoke('corail-pay-checkout', {
+        body: { payment_id, return_url: window.location.href },
+      });
+      fail(error); return { url: data.checkout_url };
+    },
+    watch(tables, cb) {
+      const ch = sb.channel('watch-' + tables.join('-') + Math.random());
+      for (const t of tables) ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, cb);
+      ch.subscribe();
+      const timer = setInterval(cb, 30000);
+      return () => { clearInterval(timer); sb.removeChannel(ch); };
+    },
+  };
+}

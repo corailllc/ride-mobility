@@ -1,0 +1,351 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import QRCode from 'qrcode';
+import '../shared/ui.css';
+import './passenger.css';
+import { AppRoot, useApp, useQuery, useAction, Badge, Modal } from '../shared/ui';
+import { MapView } from '../shared/map';
+import { MODE_LABEL, MODE_COLOR, STATUS_LABEL, PURPOSE_LABEL, money, time, dateTime } from '../shared/labels';
+
+const ICON = new URL('../shared/assets/ride-icon.png', import.meta.url).href;
+type Tab = 'home' | 'trips' | 'pass' | 'account';
+
+function App() {
+  const { profile } = useApp();
+  const [tab, setTab] = useState<Tab>('home');
+  const cities = useQuery((a) => a.select('cities', { eq: { status: 'active' }, order: 'name' })).data;
+  const city = cities?.find((c) => c.id === profile?.city_id) ?? cities?.[0];
+  const [pay, setPay] = useState<any | null>(null);
+  if (!city) return <div className="boot"><span className="spin" />Chargement…</div>;
+  return (
+    <div className="pax">
+      <div className="pax-screen">
+        {tab === 'home' && <Home city={city} onTab={setTab} onPay={setPay} />}
+        {tab === 'trips' && <Trips />}
+        {tab === 'pass' && <GoPass city={city} onPay={setPay} />}
+        {tab === 'account' && <Account cities={cities ?? []} />}
+      </div>
+      <nav className="tabbar">
+        {([['home', 'Accueil', '⌂'], ['trips', 'Trajets', '↻'], ['pass', 'Go Pass', '▣'], ['account', 'Compte', '☰']] as const).map(([k, l, i]) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span>{i}</span>{l}</button>))}
+      </nav>
+      {pay && <CorailPaySheet intent={pay} onClose={() => setPay(null)} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Accueil (maquette : recherche, carte, destinations, choix du mode)
+// ---------------------------------------------------------------------
+function Home({ city, onTab, onPay }: { city: any; onTab: (t: Tab) => void; onPay: (p: any) => void }) {
+  const { uid } = useApp();
+  const stops = useQuery((a) => a.select('stops', { eq: { city_id: city.id, status: 'active' }, order: 'name' }), [city.id]).data ?? [];
+  const lines = useQuery((a) => a.select('v_lines', { eq: { city_id: city.id, status: 'active' } }), [city.id]).data ?? [];
+  const ls = useQuery((a) => a.select('v_line_stops', { order: 'seq' })).data ?? [];
+  const veh = useQuery((a) => a.select('vehicles', { eq: { status: 'in_service' } }), [], ['vehicles']).data ?? [];
+  const ride = useQuery((a) => a.select('v_rides', { eq: { passenger_id: uid! }, order: 'requested_at', desc: true, limit: 1 }), [uid], ['ride_requests']);
+  const [search, setSearch] = useState<{ mode?: string; to?: any } | null>(null);
+  const me = useMe(city);
+  const active = ride.data?.[0] && (!['completed', 'cancelled'].includes(ride.data[0].status) || (ride.data[0].status === 'completed' && !ride.data[0].payment_id))
+    ? ride.data[0] : null;
+
+  const mapLines = lines.map((l) => ({ id: l.id, color: l.color, label: 'Ligne ' + l.code,
+    points: ls.filter((s) => s.line_id === l.id).map((s) => [s.lat, s.lng] as [number, number]) }));
+  const hubs = stops.filter((s) => s.is_hub);
+  return (
+    <>
+      <header className="pax-top">
+        <button className="round" onClick={() => onTab('account')} aria-label="Mon compte">◯</button>
+        <div className="pax-brand"><img src={ICON} alt="" /><b>RIDE</b><small>Ride with pride</small></div>
+        <button className="round" onClick={() => onTab('pass')} aria-label="Mes titres">🔔</button>
+      </header>
+      <button className="search" onClick={() => setSearch({})}><span>⌕</span>Où voulez-vous aller ?</button>
+      {active && <RideStatus r={active} onPay={onPay} reload={ride.reload} />}
+      <div className="pax-map">
+        <MapView center={[city.lat, city.lng]} zoom={14} lines={mapLines} fit
+          points={[...stops.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, label: s.name, kind: (s.is_hub ? 'hub' : 'stop') as any })),
+            ...veh.filter((v) => v.last_lat).map((v) => ({ id: v.id, lat: v.last_lat, lng: v.last_lng, kind: 'vehicle' as const,
+              text: v.fleet_number.replace(/^R./, ''), color: MODE_COLOR[v.mode], label: MODE_LABEL[v.mode] + ' ' + v.fleet_number })),
+            ...(me ? [{ id: 'me', lat: me[0], lng: me[1], kind: 'me' as const, label: 'Vous' }] : [])]}
+          onPoint={(id) => { const s = stops.find((x) => x.id === id); if (s) setSearch({ to: s }); }} height={230} />
+      </div>
+      <div className="cards-x">
+        {hubs.map((s) => (
+          <button key={s.id} className="dest" onClick={() => setSearch({ to: s })}>
+            <span className="dest-ic" style={{ color: MODE_COLOR[s.modes?.[1] ?? 'bus'] }}>{s.modes?.includes('navette') ? '⛴' : '🚌'}</span>
+            <span><b>{s.name}</b><small>{s.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></span>
+          </button>))}
+      </div>
+      <h2 className="pax-h2">Choisissez votre mode</h2>
+      <div className="modes">
+        {(['bus', 'taxi', 'navette', 'train'] as const).map((m) => (
+          <button key={m} className={'mode-b' + (m === 'train' ? ' soon' : '')} style={{ ['--c' as any]: MODE_COLOR[m] }}
+            onClick={() => m !== 'train' && setSearch({ mode: m })} disabled={m === 'train'}>
+            <i><ModeIcon m={m} /></i>{m === 'navette' ? 'Navette' : MODE_LABEL[m]}{m === 'train' && <small>bientôt</small>}
+          </button>))}
+      </div>
+      {search && <Search city={city} stops={stops} me={me} init={search} onClose={() => setSearch(null)} onPay={onPay} onTab={onTab} reloadRide={ride.reload} />}
+    </>
+  );
+}
+
+function useMe(city: any): [number, number] | null {
+  const [p, setP] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    navigator.geolocation?.getCurrentPosition((x) => {
+      const ll: [number, number] = [x.coords.latitude, x.coords.longitude];
+      // Hors de la ville (démo) : on se place au centre-ville
+      setP(km(ll, [city.lat, city.lng]) < 40 ? ll : null);
+    }, () => {}, { timeout: 5000 });
+  }, [city.id]);
+  return p;
+}
+const km = (a: [number, number], b: [number, number]) => {
+  const t = Math.PI / 180, h = Math.sin((b[0] - a[0]) * t / 2) ** 2 + Math.cos(a[0] * t) * Math.cos(b[0] * t) * Math.sin((b[1] - a[1]) * t / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+};
+
+function ModeIcon({ m }: { m: string }) {
+  const p: Record<string, JSX.Element> = {
+    bus: <><rect x="4" y="3" width="16" height="15" rx="3" /><path d="M4 11h16M8 21v-3M16 21v-3" /><circle cx="8" cy="14.5" r="1" /><circle cx="16" cy="14.5" r="1" /></>,
+    taxi: <><path d="M5 17h14v-5l-2-5H7l-2 5z" /><path d="M3 12h18M10 4h4v3" /><circle cx="8" cy="17" r="2" /><circle cx="16" cy="17" r="2" /></>,
+    navette: <><path d="M3 14h18l-2.5 4h-13z" /><path d="M6 14V9h9l3 5" /><path d="M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1" /></>,
+    train: <><rect x="6" y="3" width="12" height="14" rx="3" /><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4" /></>,
+  };
+  return <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{p[m]}</svg>;
+}
+
+// ---------------------------------------------------------------------
+// Recherche d'itinéraire et réservation
+// ---------------------------------------------------------------------
+function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
+  city: any; stops: any[]; me: [number, number] | null; init: { mode?: string; to?: any };
+  onClose: () => void; onPay: (p: any) => void; onTab: (t: Tab) => void; reloadRide: () => void;
+}) {
+  const { api } = useApp();
+  const act = useAction();
+  const near = useMemo(() => {
+    const ref: [number, number] = me ?? [city.lat, city.lng];
+    return [...stops].sort((a, b) => km(ref, [a.lat, a.lng]) - km(ref, [b.lat, b.lng]))[0];
+  }, [stops, me]);
+  const [from, setFrom] = useState<any>(null);
+  const [to, setTo] = useState<any>(init.to ?? null);
+  const [q, setQ] = useState('');
+  const [routes, setRoutes] = useState<any[] | null>(null);
+  const [taxi, setTaxi] = useState<number | null>(null);
+  const [fare, setFare] = useState<number | null>(null);
+  const f = from ?? near;
+  useEffect(() => {
+    if (!f || !to) return;
+    setRoutes(null); setTaxi(null);
+    api.rpc('find_routes', { p_from: f.id, p_to: to.id }, { set: true }).then(setRoutes).catch(() => setRoutes([]));
+    const d = Math.round(km([f.lat, f.lng], [to.lat, to.lng]) * 1.3 * 100) / 100;
+    api.rpc('quote_fare', { p_city: city.id, p_company: null, p_mode: 'taxi', p_km: d, p_minutes: d * 2.5 }).then(setTaxi).catch(() => setTaxi(null));
+    api.rpc('quote_fare', { p_city: city.id, p_company: null, p_mode: 'bus' }).then(setFare).catch(() => {});
+  }, [f?.id, to?.id]);
+  const list = stops.filter((s) => s.name.toLowerCase().includes(q.toLowerCase()) && s.id !== f?.id);
+  const bookTaxi = async () => {
+    const r = await act(() => api.rpc('request_ride', { p_city: city.id, p_mode: 'taxi', p_pickup_label: f.name, p_pickup_lat: f.lat,
+      p_pickup_lng: f.lng, p_dropoff_label: to.name, p_dropoff_lat: to.lat, p_dropoff_lng: to.lng }), 'Taxi demandé : recherche d’un chauffeur');
+    if (r) { reloadRide(); onClose(); }
+  };
+  const showBus = init.mode !== 'taxi';
+  const showTaxi = init.mode !== 'bus' && init.mode !== 'navette';
+  return (
+    <div className="sheet" role="dialog" aria-label="Itinéraire">
+      <header className="sheet-head"><button className="round" onClick={onClose} aria-label="Retour">←</button><h2>Trouver un trajet</h2></header>
+      <div className="fld"><small>Départ</small>
+        <select value={f?.id ?? ''} onChange={(e) => setFrom(stops.find((s) => s.id === e.target.value))}>
+          {stops.map((s) => <option key={s.id} value={s.id}>{s.id === near?.id ? `${s.name} (le plus proche)` : s.name}</option>)}
+        </select></div>
+      {!to ? (
+        <>
+          <div className="fld"><small>Destination</small><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Arrêt, quartier, lieu…" /></div>
+          <div className="results">{list.map((s) => (
+            <button key={s.id} className="res" onClick={() => setTo(s)}><b>{s.name}</b><small>{s.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></button>))}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="fld"><small>Destination</small><div className="row between"><b>{to.name}</b><button className="link" onClick={() => setTo(null)}>Changer</button></div></div>
+          <h3 className="pax-h3">Trajets proposés</h3>
+          <div className="opts">
+            {showBus && routes === null && <p className="muted">Recherche…</p>}
+            {showBus && routes?.map((r) => (
+              <div key={r.line_id} className="opt" style={{ ['--c' as any]: r.color }}>
+                <div className="row between"><b>{MODE_LABEL[r.mode]} · ligne {r.code}</b><span>{fare != null ? money(fare) : '…'}</span></div>
+                <small>{r.minutes} min · {r.stops_count} arrêts · {Number(r.km).toFixed(1)} km · correspondances gratuites 90 min</small>
+                <button className="cta" onClick={() => { onClose(); onTab('pass'); }}>Voyager avec mon Go Pass</button>
+              </div>))}
+            {showBus && routes?.length === 0 && <p className="muted">Pas de ligne directe entre ces deux arrêts.</p>}
+            {showTaxi && (
+              <div className="opt" style={{ ['--c' as any]: MODE_COLOR.taxi }}>
+                <div className="row between"><b>Ride Taxi</b><span>{taxi != null ? money(taxi) : '…'}</span></div>
+                <small>Porte à porte · {(km([f.lat, f.lng], [to.lat, to.lng]) * 1.3).toFixed(1)} km · paiement Corail Pay à l’arrivée</small>
+                <button className="cta" onClick={bookTaxi} disabled={taxi == null}>Commander un taxi</button>
+              </div>)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function RideStatus({ r, onPay, reload }: { r: any; onPay: (p: any) => void; reload: () => void }) {
+  const { api } = useApp();
+  const act = useAction();
+  const msg: Record<string, string> = {
+    requested: 'Recherche d’un chauffeur…', accepted: `Chauffeur en route · ${r.fleet_number ?? ''}`,
+    arrived: 'Votre chauffeur est arrivé', in_progress: 'Course en cours', completed: 'Course terminée',
+  };
+  const pay = async () => {
+    const p = await act(() => api.rpc('create_payment_intent', { p_purpose: 'ride', p_city: r.city_id, p_ride: r.id }));
+    if (p) onPay({ ...p, label: `Course ${r.pickup_label} → ${r.dropoff_label}`, after: reload });
+  };
+  return (
+    <div className="ride-card">
+      <div><b>{msg[r.status]}</b><small>{r.pickup_label} → {r.dropoff_label} · {money(r.quoted_amount)}</small></div>
+      {r.status === 'requested' && <button className="btn sm" onClick={async () => { await act(() => api.rpc('cancel_my_ride', { p_ride: r.id }), 'Course annulée'); reload(); }}>Annuler</button>}
+      {r.status === 'completed' && !r.payment_id && <button className="btn sm primary" onClick={pay}>Payer</button>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Go Pass : carte, titres, achat
+// ---------------------------------------------------------------------
+function GoPass({ city, onPay }: { city: any; onPay: (p: any) => void }) {
+  const { api, uid, profile } = useApp();
+  const act = useAction();
+  const gp = useQuery((a) => a.select('go_passes', { eq: { passenger_id: uid! } }), [uid]).data?.[0];
+  const tickets = useQuery((a) => a.select('tickets', { eq: { passenger_id: uid! }, order: 'created_at', desc: true, limit: 20 }), [uid], ['tickets', 'payments', 'validations']);
+  const passes = useQuery((a) => a.select('v_my_passes', { eq: { passenger_id: uid! }, order: 'ends_at', desc: true }), [uid], ['passenger_passes', 'payments']);
+  const products = useQuery((a) => a.select('v_pass_products', { eq: { city_id: city.id, status: 'active' }, order: 'price' }), [city.id]).data;
+  const fare = useQuery((a) => a.rpc('quote_fare', { p_city: city.id, p_company: null, p_mode: 'bus' }), [city.id]).data;
+  const [qr, setQr] = useState('');
+  useEffect(() => { if (gp) QRCode.toDataURL(gp.qr_token, { margin: 1, width: 220, color: { dark: '#14243a' } }).then(setQr); }, [gp?.qr_token]);
+  const now = Date.now();
+  const running = (tickets.data ?? []).find((t) => t.status === 'active' && new Date(t.window_ends_at).getTime() > now);
+  const unused = (tickets.data ?? []).filter((t) => t.status === 'paid').length;
+  const pass = (passes.data ?? []).find((p) => p.status === 'active' && new Date(p.ends_at).getTime() > now);
+  const buy = async (purpose: 'ticket' | 'pass', product?: any) => {
+    const p = await act(() => api.rpc('create_payment_intent', { p_purpose: purpose, p_city: city.id, p_product: product?.id ?? null }));
+    if (p) onPay({ ...p, label: product ? product.name : 'Billet ' + city.name, after: () => { tickets.reload(); passes.reload(); } });
+  };
+  const initials = (profile?.full_name ?? '?').split(' ').map((w: string) => w[0]).slice(0, 2).join('');
+  return (
+    <div className="pass-page">
+      <div className="gocard">
+        <div className="gc-top"><span className="gc-logo">RIDE<br />GO<br />PASS</span>
+          <div><b>RIDE GO PASS</b><small>{city.name.toUpperCase()}</small></div></div>
+        <div className="gc-mid">
+          <span className="gc-av">{initials}</span>
+          <div className="gc-name"><b>{profile?.full_name}</b><small>N° {gp?.card_number?.replace(/(.{4})/g, '$1 ')}</small></div>
+        </div>
+        <div className="gc-qr">{qr ? <img src={qr} alt="QR code du Go Pass" /> : <span className="spin" />}</div>
+        <p className="gc-code">Code : <code>{gp?.qr_token}</code></p>
+      </div>
+      <p className="hint">Présentez ce QR code au valideur ou au chauffeur. Un seul billet donne droit aux correspondances pendant 90 minutes.</p>
+
+      <h2 className="pax-h2">Mes titres</h2>
+      <div className="titles">
+        {pass && <div className="title ok"><b>{pass.product_name}</b><small>Valable jusqu’au {new Date(pass.ends_at).toLocaleDateString('fr-FR')}</small></div>}
+        {running && <Countdown until={running.window_ends_at} />}
+        <div className="title"><b>{unused} billet{unused > 1 ? 's' : ''} disponible{unused > 1 ? 's' : ''}</b><small>Le premier passage ouvre la franchise de 90 min</small></div>
+      </div>
+      <h2 className="pax-h2">Acheter</h2>
+      <div className="buy">
+        <button onClick={() => buy('ticket')}><b>Billet à l’unité</b><small>Tous modes collectifs · 90 min</small><span>{money(fare)}</span></button>
+        {(products ?? []).map((p) => (
+          <button key={p.id} onClick={() => buy('pass', p)}><b>{p.name}</b><small>{p.duration_days} jours · {(p.modes ?? []).map((m: string) => MODE_LABEL[m]).join(', ')}</small><span>{money(p.price)}</span></button>))}
+      </div>
+    </div>
+  );
+}
+
+function Countdown({ until }: { until: string }) {
+  const [, t] = useState(0);
+  useEffect(() => { const i = setInterval(() => t((x) => x + 1), 1000); return () => clearInterval(i); }, []);
+  const s = Math.max(0, Math.floor((new Date(until).getTime() - Date.now()) / 1000));
+  return <div className="title live"><b>Correspondances gratuites : {Math.floor(s / 60)} min {String(s % 60).padStart(2, '0')} s</b><small>Jusqu’à {time(until)}</small></div>;
+}
+
+// Écran de paiement Corail Pay
+function CorailPaySheet({ intent, onClose }: { intent: any; onClose: () => void }) {
+  const { api } = useApp();
+  const act = useAction();
+  const [step, setStep] = useState<'confirm' | 'sim' | 'done'>('confirm');
+  const go = async () => {
+    const r = await act(() => api.checkout(intent.id));
+    if (!r) return;
+    if (r.url) location.href = r.url; else setStep('sim');
+  };
+  const sim = async (ok: boolean) => {
+    if (await act(() => api.simulatePayment!(intent.id, ok).then(() => 1), ok ? 'Paiement accepté' : 'Paiement refusé')) {
+      intent.after?.(); ok ? setStep('done') : onClose();
+    }
+  };
+  return (
+    <Modal title="Corail Pay" onClose={onClose}>
+      <div className="cpay">
+        <p className="muted">{intent.label}</p>
+        <b className="cpay-amt">{money(intent.amount, intent.currency)}</b>
+        {step === 'confirm' && <button className="btn primary" onClick={go}>Payer avec Corail Pay</button>}
+        {step === 'sim' && <>
+          <p className="muted">Mode démo : simulation de la réponse de Corail Pay (portefeuille, mobile money ou carte).</p>
+          <div className="row"><button className="btn primary" onClick={() => sim(true)}>Confirmer le paiement</button>
+            <button className="btn danger" onClick={() => sim(false)}>Refuser</button></div></>}
+        {step === 'done' && <><p>✓ Paiement confirmé. Votre titre est disponible dans votre Go Pass.</p><button className="btn" onClick={onClose}>Fermer</button></>}
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------
+function Trips() {
+  const { uid } = useApp();
+  const v = useQuery((a) => a.select('v_validations', { eq: { passenger_id: uid! }, order: 'validated_at', desc: true, limit: 50 }), [uid], ['validations']).data;
+  const r = useQuery((a) => a.select('v_rides', { eq: { passenger_id: uid! }, order: 'requested_at', desc: true, limit: 50 }), [uid], ['ride_requests']).data;
+  const p = useQuery((a) => a.select('payments', { eq: { passenger_id: uid! }, order: 'created_at', desc: true, limit: 50 }), [uid], ['payments']).data;
+  const items = [
+    ...(v ?? []).map((x) => ({ at: x.validated_at, title: `${MODE_LABEL[x.mode]}${x.line_code ? ' · ligne ' + x.line_code : ''}`,
+      sub: (x.stop_name ? x.stop_name + ' · ' : '') + ({ pass: 'abonnement', first: 'billet validé', transfer: 'correspondance gratuite' } as any)[x.kind], amount: null })),
+    ...(r ?? []).map((x) => ({ at: x.requested_at, title: 'Taxi · ' + x.dropoff_label, sub: `${x.pickup_label} · ${STATUS_LABEL[x.status]}`, amount: x.quoted_amount })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  return (
+    <div className="list-page">
+      <h1>Mes trajets</h1>
+      {!v || !r ? <p className="muted">Chargement…</p> : !items.length ? <p className="muted">Aucun trajet pour l’instant.</p> : items.map((i, k) => (
+        <div key={k} className="hist"><div><b>{i.title}</b><small>{i.sub}</small></div><div className="hist-r"><small>{dateTime(i.at)}</small>{i.amount != null && <b>{money(i.amount)}</b>}</div></div>))}
+      <h2 className="pax-h2">Paiements</h2>
+      {(p ?? []).map((x) => (
+        <div key={x.id} className="hist"><div><b>{PURPOSE_LABEL[x.purpose]}</b><small>{x.provider_ref ?? '—'}</small></div>
+          <div className="hist-r"><small>{dateTime(x.created_at)}</small><b>{money(x.amount, x.currency)}</b><Badge v={x.status} /></div></div>))}
+    </div>
+  );
+}
+
+function Account({ cities }: { cities: any[] }) {
+  const { api, uid, profile, reloadProfile } = useApp();
+  const act = useAction();
+  const [v, setV] = useState({ full_name: profile?.full_name ?? '', phone: profile?.phone ?? '', city_id: profile?.city_id ?? '' });
+  return (
+    <div className="list-page">
+      <h1>Mon compte</h1>
+      <form className="acct" onSubmit={async (e) => { e.preventDefault(); if (await act(() => api.update('profiles', { id: uid! }, { ...v, city_id: v.city_id || null }), 'Profil enregistré')) reloadProfile(); }}>
+        <label>Nom<input value={v.full_name} onChange={(e) => setV({ ...v, full_name: e.target.value })} /></label>
+        <label>Téléphone<input value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} /></label>
+        <label>Ma ville<select value={v.city_id} onChange={(e) => setV({ ...v, city_id: e.target.value })}>
+          {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <button className="btn primary">Enregistrer</button>
+      </form>
+      <p className="muted">{profile?.email}</p>
+      <button className="btn" onClick={() => api.signOut()}>Se déconnecter</button>
+      {api.mode === 'demo' && <button className="link light" onClick={() => confirm('Remettre la démo à zéro ?') && api.resetDemo!()}>Remettre la démo à zéro</button>}
+    </div>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <AppRoot roles={['passenger']} appName="RIDE" theme="dark"><App /></AppRoot>,
+);

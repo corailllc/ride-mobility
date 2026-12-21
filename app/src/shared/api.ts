@@ -1,0 +1,59 @@
+// Couche d'accès aux données commune aux 4 apps.
+// Deux implémentations : Supabase (production) et démo (PostgreSQL dans le
+// navigateur, mêmes migrations SQL, données partagées entre onglets).
+
+export type Row = Record<string, any>;
+export type Eq = Record<string, string | number | boolean | null>;
+
+export interface SelectOpts {
+  eq?: Eq;
+  in?: Record<string, (string | number)[]>;
+  gte?: Record<string, string | number>;
+  order?: string;
+  desc?: boolean;
+  limit?: number;
+}
+
+export interface DemoUser { id: string; email: string; full_name: string; role: string; label: string }
+
+export interface Api {
+  mode: 'supabase' | 'demo';
+  userId(): string | null;
+  onAuth(cb: (uid: string | null) => void): () => void;
+  signIn(email: string, password: string): Promise<void>;
+  signUp(email: string, password: string, fullName: string): Promise<void>;
+  signOut(): Promise<void>;
+  demoUsers?(): Promise<DemoUser[]>;
+  signInAs?(id: string): Promise<void>;
+  resetDemo?(): Promise<void>;
+  select<T = Row>(table: string, opts?: SelectOpts): Promise<T[]>;
+  insert<T = Row>(table: string, rows: Row | Row[]): Promise<T[]>;
+  update<T = Row>(table: string, eq: Eq, patch: Row): Promise<T[]>;
+  remove(table: string, eq: Eq): Promise<void>;
+  /** set: true pour une fonction qui renvoie plusieurs lignes */
+  rpc<T = any>(fn: string, args?: Row, opts?: { set?: boolean }): Promise<T>;
+  /** Crée un compte (personnel ou chauffeur) et lui attribue un rôle */
+  invite(email: string, fullName: string, role: string, companyId: string | null): Promise<string>;
+  /** Envoie un paiement en attente vers Corail Pay */
+  checkout(paymentId: string): Promise<{ url?: string; simulated?: boolean }>;
+  /** Mode démo : simule la réponse de Corail Pay */
+  simulatePayment?(paymentId: string, success: boolean): Promise<void>;
+  /** Abonnement aux changements (temps réel en production, sondage en démo) */
+  watch(tables: string[], cb: () => void): () => void;
+}
+
+let current: Api | null = null;
+
+export async function getApi(): Promise<Api> {
+  if (current) return current;
+  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+  if (url && key) {
+    const { createSupabaseApi } = await import('./supabaseApi');
+    current = createSupabaseApi(url, key);
+  } else {
+    const { createDemoApi } = await import('./demoApi');
+    current = await createDemoApi();
+  }
+  return current;
+}

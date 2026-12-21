@@ -1,0 +1,4 @@
+project_id = "ride-mobility"
+
+[functions.corail-pay-webhook]
+verify_jwt = false

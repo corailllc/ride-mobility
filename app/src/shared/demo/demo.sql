@@ -1,0 +1,66 @@
+-- Comptes et activité de démonstration (mode démo uniquement, jamais en production)
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000a1', 'jack@corail-holding.com', '{"full_name":"Jack Ondze · Corail LLC"}'),
+ ('00000000-0000-0000-0000-0000000000a2', 'admin@ride-ouesso.cg', '{"full_name":"Admin Ride Ouesso"}'),
+ ('00000000-0000-0000-0000-0000000000a3', 'regulation@ride-ouesso.cg', '{"full_name":"Régulation Ouesso"}'),
+ ('00000000-0000-0000-0000-0000000000d1', 'bus@ride-ouesso.cg', '{"full_name":"Patrick Mabiala"}'),
+ ('00000000-0000-0000-0000-0000000000d2', 'taxi@ride-ouesso.cg', '{"full_name":"Grâce Okemba"}'),
+ ('00000000-0000-0000-0000-0000000000d3', 'navette@ride-ouesso.cg', '{"full_name":"Serge Ibara"}'),
+ ('00000000-0000-0000-0000-0000000000d4', 'bus2@ride-ouesso.cg', '{"full_name":"Alain Ngoma"}'),
+ ('00000000-0000-0000-0000-0000000000d5', 'bus3@ride-ouesso.cg', '{"full_name":"Chancel Itoua"}'),
+ ('00000000-0000-0000-0000-0000000000e1', 'voyageur@exemple.cg', '{"full_name":"Merveille Nkounkou"}');
+
+update profiles set role = 'super_admin' where id = '00000000-0000-0000-0000-0000000000a1';
+update profiles set role = 'company_admin', company_id = '00000000-0000-0000-0000-00000000a001'
+ where id = '00000000-0000-0000-0000-0000000000a2';
+update profiles set role = 'dispatcher', company_id = '00000000-0000-0000-0000-00000000a001'
+ where id = '00000000-0000-0000-0000-0000000000a3';
+update profiles set role = 'driver', company_id = '00000000-0000-0000-0000-00000000a001', phone = '+242 06 000 00 00'
+ where id::text like '00000000-0000-0000-0000-0000000000d%';
+update profiles set phone = '+242 05 000 00 00', city_id = '00000000-0000-0000-0000-00000000b001'
+ where id = '00000000-0000-0000-0000-0000000000e1';
+
+insert into drivers (id, company_id, modes, license_no, license_expiry) values
+ ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-00000000a001', '{bus}', 'CG-D-10421', '2028-06-30'),
+ ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-00000000a001', '{taxi}', 'CG-B-55310', '2027-11-30'),
+ ('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-00000000a001', '{navette}', 'CG-NAV-0087', '2029-01-31'),
+ ('00000000-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-00000000a001', '{bus}', 'CG-D-10988', '2028-02-28'),
+ ('00000000-0000-0000-0000-0000000000d5', '00000000-0000-0000-0000-00000000a001', '{bus}', 'CG-D-11002', '2027-09-30');
+
+-- Services du jour
+insert into assignments (company_id, driver_id, vehicle_id, line_id, starts_at, ends_at, status, started_at)
+select '00000000-0000-0000-0000-00000000a001', d, (select id from vehicles where fleet_number = v), l::uuid,
+       (date_trunc('day', now() at time zone 'Africa/Brazzaville') + interval '5 hours') at time zone 'Africa/Brazzaville',
+       (date_trunc('day', now() at time zone 'Africa/Brazzaville') + interval '22 hours') at time zone 'Africa/Brazzaville', s::assignment_status,
+       case when s = 'in_progress' then now() - interval '2 hours' end
+from (values
+  ('00000000-0000-0000-0000-0000000000d1'::uuid, 'RB-001', '00000000-0000-0000-0000-00000000c010', 'planned'),
+  ('00000000-0000-0000-0000-0000000000d2'::uuid, 'RT-001', null, 'planned'),
+  ('00000000-0000-0000-0000-0000000000d3'::uuid, 'RN-001', null, 'planned'),
+  ('00000000-0000-0000-0000-0000000000d4'::uuid, 'RB-002', '00000000-0000-0000-0000-00000000c010', 'in_progress'),
+  ('00000000-0000-0000-0000-0000000000d5'::uuid, 'RB-003', '00000000-0000-0000-0000-00000000c011', 'in_progress')
+) x(d, v, l, s);
+
+update vehicles set status = 'in_service', last_lat = 1.6097, last_lng = 16.0488, last_seen_at = now(), battery_pct = 74
+ where fleet_number = 'RB-002';
+update vehicles set status = 'in_service', last_lat = 1.6077, last_lng = 16.0472, last_seen_at = now(), battery_pct = 61
+ where fleet_number = 'RB-003';
+update vehicles set status = 'maintenance', battery_pct = 12 where fleet_number = 'RB-019';
+
+-- Le voyageur a déjà payé un billet (non encore validé) et une course passée
+insert into payments (id, company_id, passenger_id, amount, currency, purpose, metadata, status, provider_ref, confirmed_at)
+values ('00000000-0000-0000-0000-00000000f001', null, '00000000-0000-0000-0000-0000000000e1', 150, 'XAF', 'ticket',
+        '{"city_id":"00000000-0000-0000-0000-00000000b001","transfer_window_min":90}', 'succeeded', 'CP-DEMO-0001', now() - interval '1 day');
+insert into tickets (passenger_id, city_id, amount, currency, transfer_window_min, payment_id)
+values ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000b001', 150, 'XAF', 90,
+        '00000000-0000-0000-0000-00000000f001');
+
+insert into ride_requests (city_id, company_id, passenger_id, mode, pickup_label, pickup_lat, pickup_lng,
+  dropoff_label, dropoff_lat, dropoff_lng, distance_km, quoted_amount, status, driver_id, requested_at, completed_at)
+values ('00000000-0000-0000-0000-00000000b001', '00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000000e1',
+  'taxi', 'Marché de Ouésso', 1.61573, 16.05726, 'Aéroport de Ouésso', 1.6179, 16.0456, 1.71, 1000, 'completed',
+  '00000000-0000-0000-0000-0000000000d2', now() - interval '2 days', now() - interval '2 days' + interval '9 minutes');
+
+insert into payments (company_id, passenger_id, amount, currency, purpose, status, provider_ref, confirmed_at) values
+ ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000000e1', 1000, 'XAF', 'ride', 'succeeded', 'CP-DEMO-0002', now() - interval '2 days'),
+ ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000000e1', 3000, 'XAF', 'ride', 'succeeded', 'CP-DEMO-0003', now() - interval '3 hours');
