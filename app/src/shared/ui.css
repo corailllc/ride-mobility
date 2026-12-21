@@ -159,3 +159,8 @@ tr.click:hover td { background: #f6faf6; }
 .print-only { display: none; }
 @media print { .side, .burger, .no-print, .form-actions, .modal header button { display: none !important; } .main { padding: 0; } .print-only { display: block; } .modal-bg { position: static; background: none; } .modal { box-shadow: none; max-height: none; } }
 .between { justify-content: space-between; }
+
+/* Sélecteur segmenté (console) */
+.page .seg { display: inline-flex; gap: 4px; background: #eef2ee; border-radius: 10px; padding: 4px; }
+.page .seg button { border: 0; background: none; color: #4d5a52; padding: 7px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+.page .seg button.on { background: #3f9446; color: #fff; }

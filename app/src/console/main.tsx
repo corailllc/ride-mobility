@@ -245,6 +245,9 @@ function Lines() {
   const l = useQuery((a) => a.select('v_lines', { eq: { company_id: cid }, order: 'code' }), [cid], ['lines', 'line_stops']);
   const [edit, setEdit] = useState<any | null>(null);
   const [route, setRoute] = useState<any | null>(null);
+  const [cityId, setCityId] = useState<string>('');
+  const city = (cities ?? []).find((c: any) => c.id === cityId) ?? (cities ?? [])[0];
+  const rows = (l.data ?? []).filter((r: any) => !city || r.city_id === city.id);
   const toast = useToast();
   const useToastMsg = (n: number) => toast(n ? `${n} ligne(s) créée(s) à partir des tracés Corail` : 'Toutes les lignes de référence sont déjà présentes');
   const F = [{ key: 'code', label: 'Indice', required: true }, { key: 'name', label: 'Nom', required: true },
@@ -265,7 +268,15 @@ function Lines() {
         <div className="row">
         <button className="btn" onClick={async () => { let n = 0; for (const ci of cities ?? []) n += (await act(() => api.rpc('apply_line_templates', { p_company: cid, p_city: ci.id }))) ?? 0; useToastMsg(n); l.reload(); }}>Importer les tracés de référence</button>
         <button className="btn primary" onClick={() => setEdit({ mode: 'bus', color: '#3f9446', status: 'draft', city_id: cities?.[0]?.id, headway_peak_min: 10, headway_offpeak_min: 20, first_departure: '05:30', last_departure: '21:30' })}>+ Nouvelle ligne</button></div></header>
-      <Table rows={l.data} onRow={setEdit} cols={[{ key: 'code', label: 'Ligne', render: (r) => <span className="pill" style={{ background: r.color }}>{r.code}</span> },
+      {(cities ?? []).length > 0 && <div className="card" style={{ marginBottom: 16 }}>
+        <div className="row between" style={{ marginBottom: 10 }}>
+          <div className="seg">{(cities ?? []).map((c: any) => <button key={c.id} className={c.id === city?.id ? 'on' : ''} onClick={() => setCityId(c.id)}>{c.name}</button>)}</div>
+          <span className="muted">{rows.length} ligne(s) · {rows.reduce((n: number, r: any) => n + (r.stops_count ?? 0), 0)} arrêts desservis</span></div>
+        {city && <NetworkMap key={city.id} city={city} height={420} />}
+        <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{rows.map((r: any) =>
+          <span key={r.id} className="pill" style={{ background: r.color }} title={r.name}>{r.code} · {r.name.split(' (')[0]}</span>)}</div>
+      </div>}
+      <Table rows={rows} onRow={setEdit} cols={[{ key: 'code', label: 'Ligne', render: (r) => <span className="pill" style={{ background: r.color }}>{r.code}</span> },
         { key: 'name', label: 'Nom' }, { key: 'city_name', label: 'Ville' }, { key: 'mode', label: 'Mode', render: (r) => MODE_LABEL[r.mode] },
         { key: 'stops_count', label: 'Arrêts' }, { key: 'length_km', label: 'Longueur', render: (r) => r.length_km ? r.length_km + ' km' : '—' },
         { key: 'headway_peak_min', label: 'Pointe', render: (r) => r.headway_peak_min + ' min' },

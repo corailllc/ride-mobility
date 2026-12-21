@@ -1,0 +1,56 @@
+<svg width="100%" viewBox="0 0 380 473" role="img"><title>Réseau de bus de Brazzaville, 8 lignes</title><desc>Plan géographique simplifié : la ligne 1 relie la gare routière de Kintélé au nord à celle de Nganga-Lingolo au sud-ouest ; sept autres lignes maillent la ville autour de Talangaï, Poto-Poto, Plateau, Gare centrale et l’aéroport. Positions approximatives.</desc>
+<path d="M300.0 30.0 L293.9 46.9 L243.3 94.4 L220.2 137.4 L208.0 166.5 L190.3 195.6 L208.9 200.1 L202.6 217.4 L175.8 243.2 L149.7 261.6 L99.1 298.4 L50.0 347.5" fill="none" stroke="#3f9446" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+<path d="M302.5 31.5 L258.0 79.0 L233.5 115.9 L222.7 138.9 L206.2 195.0 L211.4 201.6 L193.1 228.3" fill="none" stroke="#274a72" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+<path d="M47.5 346.0 L96.6 296.9 L116.5 238.6 L161.0 221.8 L159.5 187.5 L159.5 175.7 L205.5 165.0 L217.7 135.9" fill="none" stroke="#c2571a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+<path d="M121.5 241.6 L166.0 224.8 L182.9 217.1 L205.1 218.9 L211.4 201.6 L206.2 195.0" fill="none" stroke="#7a4fa3" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+<path d="M124.2 304.6 L96.6 296.9 L147.2 260.1 L173.3 241.7 L170.2 231.0 L188.1 225.3" fill="none" stroke="#c99a1c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+<path d="M195.1 229.5 L207.1 220.1 L213.4 202.8 L208.2 196.2 L194.8 198.3 L166.5 191.7 L168.0 226.0 L177.2 235.2 L180.3 245.9 L195.1 229.5" fill="none" stroke="#d43d6a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+<path d="M157.5 186.3 L185.8 192.9 L204.4 197.4 L198.1 214.7 L186.1 224.1" fill="none" stroke="#2f9fc1" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+<path d="M260.5 80.5 L236.0 117.4 L225.2 140.4 L213.0 169.5 L195.3 198.6 L185.4 218.6 L207.6 220.4" fill="none" stroke="#5f7a2c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+<circle cx="180.4" cy="215.6" r="3.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="202.6" cy="217.4" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="243.3" cy="94.4" r="3.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="190.3" cy="195.6" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="300.0" cy="30.0" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="231.0" cy="114.4" r="3.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="126.7" cy="306.1" r="3.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="99.1" cy="298.4" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="162.0" cy="189.0" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="203.7" cy="193.5" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="172.7" cy="232.5" r="3.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="149.7" cy="261.6" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="190.6" cy="226.8" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="50.0" cy="347.5" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="119.0" cy="240.1" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="175.8" cy="243.2" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="208.9" cy="200.1" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="220.2" cy="137.4" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="208.0" cy="166.5" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="162.0" cy="177.2" r="3.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="293.9" cy="46.9" r="3.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="163.5" cy="223.3" r="3.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<circle cx="255.5" cy="77.5" r="5.5" fill="var(--surface-2)" stroke="var(--text-primary)" stroke-width="1.6"/>
+<text class="ts" x="291.0" y="34.0" text-anchor="end">Kintélé</text>
+<text class="ts" x="264.5" y="81.5">Djiri</text>
+<text class="ts" x="229.2" y="139.4">Talangaï</text>
+<text class="ts" x="217.0" y="170.5">Ouenzé</text>
+<text class="ts" x="212.7" y="188.5">Gare routière</text>
+<text class="ts" x="217.9" y="208.1">Poto-Poto</text>
+<text class="ts" x="211.6" y="219.4">Plateau</text>
+<text class="ts" x="199.6" y="240.8">Gare centrale</text>
+<text class="ts" x="153.0" y="193.0" text-anchor="end">Aéroport</text>
+<text class="ts" x="184.8" y="251.2">Bacongo</text>
+<text class="ts" x="158.7" y="265.6">Makélékélé</text>
+<text class="ts" x="110.0" y="244.1" text-anchor="end">Mfilou</text>
+<text class="ts" x="90.1" y="302.4" text-anchor="end">Mafouta</text>
+<text class="ts" x="59.0" y="351.5">Nganga-Lingolo (péage)</text>
+<text class="ts" x="135.7" y="310.1">Madibou</text>
+<rect x="30" y="374" width="22" height="16" rx="3" fill="#3f9446"/><text class="th" x="41" y="382" text-anchor="middle" dominant-baseline="central" style="fill:#fff">1</text><text class="ts" x="58" y="382" dominant-baseline="central">Kintélé – Nganga-L.</text>
+<rect x="30" y="396" width="22" height="16" rx="3" fill="#274a72"/><text class="th" x="41" y="404" text-anchor="middle" dominant-baseline="central" style="fill:#fff">2</text><text class="ts" x="58" y="404" dominant-baseline="central">Kintélé – Gare centrale</text>
+<rect x="30" y="418" width="22" height="16" rx="3" fill="#c2571a"/><text class="th" x="41" y="426" text-anchor="middle" dominant-baseline="central" style="fill:#fff">3</text><text class="ts" x="58" y="426" dominant-baseline="central">Nganga-L. – Talangaï</text>
+<rect x="30" y="440" width="22" height="16" rx="3" fill="#7a4fa3"/><text class="th" x="41" y="448" text-anchor="middle" dominant-baseline="central" style="fill:#fff">4</text><text class="ts" x="58" y="448" dominant-baseline="central">Mfilou – Gare routière</text>
+<rect x="200" y="374" width="22" height="16" rx="3" fill="#c99a1c"/><text class="th" x="211" y="382" text-anchor="middle" dominant-baseline="central" style="fill:#fff">5</text><text class="ts" x="228" y="382" dominant-baseline="central">Madibou – Gare centrale</text>
+<rect x="200" y="396" width="22" height="16" rx="3" fill="#d43d6a"/><text class="th" x="211" y="404" text-anchor="middle" dominant-baseline="central" style="fill:#fff">6</text><text class="ts" x="228" y="404" dominant-baseline="central">Circulaire du centre</text>
+<rect x="200" y="418" width="22" height="16" rx="3" fill="#2f9fc1"/><text class="th" x="211" y="426" text-anchor="middle" dominant-baseline="central" style="fill:#fff">7</text><text class="ts" x="228" y="426" dominant-baseline="central">Aéroport – Gare centrale</text>
+<rect x="200" y="440" width="22" height="16" rx="3" fill="#5f7a2c"/><text class="th" x="211" y="448" text-anchor="middle" dominant-baseline="central" style="fill:#fff">8</text><text class="ts" x="228" y="448" dominant-baseline="central">Djiri – Plateau</text>
+</svg>
