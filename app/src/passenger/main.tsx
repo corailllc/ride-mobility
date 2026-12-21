@@ -5,10 +5,11 @@ import '../shared/ui.css';
 import './passenger.css';
 import { AppRoot, useApp, useQuery, useAction, Badge, Modal } from '../shared/ui';
 import { MapView } from '../shared/map';
+import { Journey } from './journey';
 import { MODE_LABEL, MODE_COLOR, STATUS_LABEL, PURPOSE_LABEL, money, time, dateTime } from '../shared/labels';
 
 const ICON = new URL('../shared/assets/ride-icon.png', import.meta.url).href;
-type Tab = 'home' | 'trips' | 'pass' | 'account';
+type Tab = 'home' | 'travel' | 'trips' | 'pass' | 'account';
 
 function App() {
   const { profile } = useApp();
@@ -21,12 +22,13 @@ function App() {
     <div className="pax">
       <div className="pax-screen">
         {tab === 'home' && <Home city={city} onTab={setTab} onPay={setPay} />}
+        {tab === 'travel' && <Journey onPay={setPay} />}
         {tab === 'trips' && <Trips />}
         {tab === 'pass' && <GoPass city={city} onPay={setPay} />}
         {tab === 'account' && <Account cities={cities ?? []} />}
       </div>
       <nav className="tabbar">
-        {([['home', 'Accueil', '⌂'], ['trips', 'Trajets', '↻'], ['pass', 'Go Pass', '▣'], ['account', 'Compte', '☰']] as const).map(([k, l, i]) => (
+        {([['home', 'Accueil', '⌂'], ['travel', 'Voyager', '⇄'], ['trips', 'Trajets', '↻'], ['pass', 'Go Pass', '▣'], ['account', 'Compte', '☰']] as const).map(([k, l, i]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span>{i}</span>{l}</button>))}
       </nav>
       {pay && <CorailPaySheet intent={pay} onClose={() => setPay(null)} />}
@@ -85,6 +87,8 @@ function Home({ city, onTab, onPay }: { city: any; onTab: (t: Tab) => void; onPa
             <span><b>{s.name}</b><small>{s.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></span>
           </button>))}
       </div>
+      <button className="dest wide" onClick={() => onTab('travel')}><span className="dest-ic">🚆</span>
+        <span><b>Grandes lignes · train et autocar</b><small>Comparez les prix, réservez place et bagages, billet par étape</small></span></button>
       <h2 className="pax-h2">Choisissez votre mode</h2>
       <div className="modes">
         {(['bus', 'taxi', 'navette', 'train'] as const).map((m) => (
@@ -337,7 +341,7 @@ function Trips() {
 function Account({ cities }: { cities: any[] }) {
   const { api, uid, profile, reloadProfile } = useApp();
   const act = useAction();
-  const [v, setV] = useState({ full_name: profile?.full_name ?? '', phone: profile?.phone ?? '', city_id: profile?.city_id ?? '' });
+  const [v, setV] = useState({ full_name: profile?.full_name ?? '', phone: profile?.phone ?? '', city_id: profile?.city_id ?? '', marketing_opt_in: !!profile?.marketing_opt_in });
   return (
     <div className="list-page">
       <h1>Mon compte</h1>
@@ -346,6 +350,8 @@ function Account({ cities }: { cities: any[] }) {
         <label>Téléphone<input value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} /></label>
         <label>Ma ville<select value={v.city_id} onChange={(e) => setV({ ...v, city_id: e.target.value })}>
           {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="optin"><input type="checkbox" checked={v.marketing_opt_in} onChange={(e) => setV({ ...v, marketing_opt_in: e.target.checked })} />
+          Je souhaite recevoir les offres et nouveautés RIDE par e-mail</label>
         <button className="btn primary">Enregistrer</button>
       </form>
       <p className="muted">{profile?.email}</p>

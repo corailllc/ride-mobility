@@ -51,6 +51,7 @@ export function createSupabaseApi(url: string, key: string): Api {
       });
       fail(error); return { url: data.checkout_url };
     },
+    async invoke(fn, body) { const { data, error } = await sb.functions.invoke(fn, { body }); fail(error); return data; },
     watch(tables, cb) {
       const ch = sb.channel('watch-' + tables.join('-') + Math.random());
       for (const t of tables) ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, cb);

@@ -223,5 +223,35 @@ const inv = (await q(`select * from invoices`))[0];
 ok(nInv === 1 && Number(inv.total_ttc) > 0, `facture du partenaire générée (${inv.number}, ${inv.total_ttc} XAF TTC)`);
 
 
+
+// ---------------- Grandes lignes et voyage multimodal ----------------
+await db.exec(fs.readFileSync(R + 'congo.sql', 'utf8'));
+await db.exec(fs.readFileSync(R + 'cote_ivoire.sql', 'utf8'));
+ok((await q(`select merchant_id from corail_pay_accounts where company_id='00000000-0000-0000-0000-00000000a0e1'`))[0].merchant_id === 'CI 991 08 7156', 'Ride Mobility CI relié au marchand Corail Pay CI 991 08 7156');
+ok(Number((await q(`select quote_fare('00000000-0000-0000-0000-00000000b0a1', null, 'scooter', 3, 8) f`))[0].f) === 580, 'moto-taxi Abidjan 3 km = 580 XOF');
+ok((await q(`select count(*)::int n from trips`))[0].n > 100, 'départs train et autocars générés pour 30 jours');
+const day = (await q(`select (current_date + 1)::text d`))[0].d;
+const cmp = await as(pax, async () => q(`select * from search_trips('00000000-0000-0000-0000-00000000b002','00000000-0000-0000-0000-00000000b003',$1)`, [day]));
+ok(cmp.length >= 5 && Number(cmp[0].price) <= Number(cmp[cmp.length - 1].price), `comparateur Brazzaville → Pointe-Noire : ${cmp.length} offres, dès ${cmp[0].price} XAF`);
+const plans = await as(pax, async () => (await q(`select plan_journey('Chez moi · Poto-Poto', -4.2589, 15.2836, 'Hôtel Elaïs', -4.7756, 11.8517, $1) p`, [day]))[0].p);
+const p0 = plans[0];
+ok(plans.length >= 5 && p0.legs.length === 3 && p0.legs[0].mode === 'taxi' && p0.legs[2].mode === 'taxi',
+   `itinéraire taxi → ${p0.legs[1].mode} → taxi, total ${p0.total} XAF`);
+ok(new Date(p0.legs[0].arrives_at) <= new Date(new Date(p0.legs[1].departs_at).getTime() - p0.legs[1].checkin_min * 60000),
+   'le taxi arrive à la gare avant l’heure de présentation');
+ok(new Date(p0.legs[2].departs_at) > new Date(p0.legs[1].arrives_at), 'le dernier taxi part après l’arrivée du voyage principal');
+const bag = (await q(`select id from baggage_options where company_id = $1 limit 1`, [p0.legs[1].company_id]))[0]?.id ?? null;
+const bk = await as(pax, async () => (await q(`select book_journey('Chez moi · Poto-Poto', -4.2589, 15.2836, 'Hôtel Elaïs', -4.7756, 11.8517, $1, $2, 'taxi', 'taxi', $3) b`,
+  [p0.legs[1].trip_id, p0.legs[1].class_id, bag]))[0].b);
+ok(/^[0-9A-F]{6}$/.test(bk.pnr) && Number(bk.total) >= Number(p0.total), `réservation ${bk.pnr} · ${bk.total} XAF (bagage inclus) · place ${bk.seat}`);
+await q(`select confirm_payment($1,'CP-BK-1',true)`, [bk.payment.id]);
+const segs = await as(pax, async () => q(`select * from booking_segments where booking_id = $1 order by seq`, [bk.booking_id]));
+ok(segs.length === 3 && segs.every((s) => s.status === 'issued' && /^R[0-9A-F]{9}$/.test(s.ticket_code)), 'paiement : 3 billets émis, un par étape');
+let dup = null; try { await as(other, async () => q(`select book_journey('x', -4.2589, 15.2836, 'y', -4.7756, 11.8517, $1, $2, 'taxi', 'taxi', null, $3) b`, [p0.legs[1].trip_id, p0.legs[1].class_id, bk.seat])); } catch (e) { dup = e.message; }
+const seat2 = dup ? null : (await q(`select seat_no from booking_segments where trip_id=$1 order by seat_no`, [p0.legs[1].trip_id])).map((r) => r.seat_no);
+ok(dup || new Set(seat2).size === seat2.length, 'une place ne peut pas être vendue deux fois');
+const rideSeg = await as(pax, async () => (await q(`select * from request_segment_ride($1)`, [segs[0].id]))[0]);
+ok(rideSeg.status === 'requested' && rideSeg.payment_id, 'taxi de la 1re étape commandé, déjà payé');
+
 console.log(fails ? `\n${fails} échec(s)` : '\nTous les tests passent');
 process.exit(fails ? 1 : 0);

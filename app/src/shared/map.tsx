@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 export interface MapLine { id: string; color: string; points: [number, number][]; label?: string }
 export interface MapPoint {
   id: string; lat: number; lng: number; label?: string; color?: string;
-  kind?: 'stop' | 'hub' | 'vehicle' | 'me' | 'pin'; text?: string;
+  kind?: 'stop' | 'hub' | 'vehicle' | 'me' | 'pin' | 'call'; text?: string;
 }
 
 /** Carte OpenStreetMap avec lignes et points. onPick : clic sur la carte. */
@@ -45,10 +45,11 @@ export function MapView({ center, zoom = 14, lines = [], points = [], onPick, on
       const k = p.kind ?? 'stop';
       const html = k === 'vehicle'
         ? `<div class="mk-veh" style="background:${p.color ?? '#274a72'}">${p.text ?? ''}</div>`
+        : k === 'call' ? `<div class="mk-call" style="background:${p.color ?? '#2f7fc1'}">${p.text ?? ''}</div>`
         : k === 'me' ? '<div class="mk-me"></div>'
         : k === 'pin' ? `<div class="mk-pin" style="background:${p.color ?? '#d43'}"></div>`
         : `<div class="mk-stop ${k === 'hub' ? 'hub' : ''}" style="border-color:${p.color ?? '#14243a'}"></div>`;
-      const size: [number, number] = k === 'vehicle' ? [34, 22] : k === 'hub' ? [16, 16] : k === 'pin' ? [18, 18] : [12, 12];
+      const size: [number, number] = k === 'call' ? [54, 22] : k === 'vehicle' ? [34, 22] : k === 'hub' ? [16, 16] : k === 'pin' ? [18, 18] : [12, 12];
       const mk = L.marker([p.lat, p.lng], { icon: L.divIcon({ html, className: 'mk', iconSize: size }) }).addTo(g);
       if (p.label) mk.bindTooltip(p.label, { direction: 'top' });
       if (onPoint) mk.on('click', () => onPoint(p.id));

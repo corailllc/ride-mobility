@@ -1,0 +1,29 @@
+.kio { min-height: 100vh; background: linear-gradient(160deg, #14243a, #1d3a2a); color: #fff; display: grid; grid-template-rows: auto 1fr; }
+.kio-top { display: flex; align-items: center; gap: 14px; padding: 16px 24px; }
+.kio-top img { height: 54px; }
+.kio-top b { display: block; font-size: 22px; } .kio-top small { color: #b9c7d6; font-size: 15px; }
+.kio-gear { margin-left: auto; background: none; border: 0; color: #8ea2b8; font-size: 24px; cursor: pointer; }
+.kio-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding: 0 24px 24px; }
+@media (max-width: 820px) { .kio-main { grid-template-columns: minmax(0, 1fr); } }
+.kio-order, .kio-list { background: rgba(255,255,255,.06); border-radius: 24px; padding: 28px; display: grid; gap: 14px; align-content: start; }
+.kio-order h1 { font-size: 40px; margin: 0; } .kio-order p { margin: 0; color: #cfe0d2; font-size: 18px; }
+.kio-pax { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.kio-pax button { width: 64px; height: 64px; border-radius: 16px; border: 2px solid #4b6a85; background: none; color: #fff; font-size: 22px; font-weight: 700; cursor: pointer; }
+.kio-pax button.on { background: #3f9446; border-color: #3f9446; }
+.kio-order input[type=text], .kio-order input:not([type]) , .kio-order input[inputmode] { min-height: 56px; border-radius: 14px; border: 0; padding: 0 16px; font-size: 18px; }
+.kio-acc { display: flex; gap: 10px; align-items: center; font-size: 16px; } .kio-acc input { width: 22px; height: 22px; }
+.kio-go { min-height: 96px; border: 0; border-radius: 20px; background: #3f9446; color: #fff; font-size: 30px; font-weight: 800; cursor: pointer; box-shadow: 0 14px 30px rgba(0,0,0,.3); }
+.kio-go:disabled { opacity: .6; }
+.kio-err { color: #ffb4a8 !important; }
+.kio-order small { color: #9fb1c4; }
+.kio-list h2 { margin: 0; font-size: 22px; }
+.kio-empty { color: #9fb1c4; }
+.kio-ride { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; background: rgba(255,255,255,.08); border-radius: 16px; padding: 14px; }
+.kio-ride small { display: block; color: #b9c7d6; }
+.kio-ride b { font-size: 18px; }
+.kio-call { min-width: 88px; text-align: center; background: #2f7fc1; border-radius: 12px; padding: 12px 8px; font-size: 24px; font-weight: 800; }
+.s-arrived .kio-call { background: #3f9446; animation: pulse 1.2s infinite; }
+.s-requested .kio-call { background: #4b6a85; }
+.s-cancelled { opacity: .5; }
+.kio-ride button { background: none; border: 1px solid #8ea2b8; color: #fff; border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+@keyframes pulse { 50% { transform: scale(1.06); } }

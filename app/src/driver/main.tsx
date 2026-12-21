@@ -21,7 +21,7 @@ function App() {
     <div className={'drv mode-' + mode}>
       <header className="drv-top">
         <img src={new URL('../shared/assets/ride-icon.png', import.meta.url).href} alt="" />
-        <div><b>{DRIVER_JOB[mode]}</b><small>{profile?.full_name} · {profile?.company_name}</small></div>
+        <div><b>{DRIVER_JOB[mode]}{me?.call_sign ? ' · ' + me.call_sign : ''}</b><small>{profile?.full_name} · {profile?.company_name}</small></div>
         <button className="link light" onClick={() => api.signOut()}>Quitter</button>
       </header>
       {!current ? <Services rows={asg.data} onOpen={setOpenId} reload={asg.reload} />
@@ -61,8 +61,9 @@ function Service({ a, onBack, reload }: { a: any; onBack: () => void; reload: ()
       <div className="row between"><button className="btn sm" onClick={onBack}>← Services</button>
         <span className="muted">{a.fleet_number} · {a.passengers} voyageurs</span></div>
       {a.vehicle_mode === 'taxi' || a.vehicle_mode === 'scooter' ? <Taxi a={a} />
-        : a.vehicle_mode === 'navette' ? <Shuttle a={a} reload={reload} />
+        : a.vehicle_mode === 'navette' || !a.line_id ? <Shuttle a={a} reload={reload} />
         : <LineRun a={a} reload={reload} />}
+      {a.status === 'in_progress' && a.tpe_id && a.vehicle_mode !== 'taxi' && <TpeSale a={a} purpose="ticket" label="Vendre un ticket (TPE Corail Pay)" />}
       {a.status === 'in_progress' && <button className="big-btn danger" onClick={end}>Terminer le service</button>}
     </main>
   );
@@ -89,7 +90,7 @@ function Validator({ a, onDone }: { a: any; onDone?: () => void }) {
   const check = async (code: string) => {
     setBusy(true);
     let r: any;
-    try { r = await api.rpc('validate_go_pass', { p_qr_token: code, p_assignment: a.id, p_stop: a._stop ?? null }); if (r.ok) onDone?.(); }
+    try { r = await api.rpc('validate_any', { p_code: code, p_assignment: a.id, p_stop: a._stop ?? null }); if (r.ok) onDone?.(); }
     catch (e: any) { r = { ok: false, message: e.message }; }
     setRes(r); setBusy(false);
     navigator.vibrate?.(r.ok ? 60 : [80, 60, 80]);
@@ -150,8 +151,8 @@ function Shuttle({ a, reload }: { a: any; reload: () => void }) {
   const deps = Array.from({ length: 6 }, (_, k) => { const d = new Date(); d.setMinutes(Math.ceil(d.getMinutes() / 30) * 30 + k * 30, 0, 0); return d; });
   return (
     <>
-      <section className="card now"><span className="pill" style={{ background: '#d4a017' }}>⛴</span>
-        <div><small>{leg === 'quai' ? 'Embarquement en cours' : 'En navigation'}</small><b>Embarcadère Ouesso</b></div></section>
+      <section className="card now"><span className="pill" style={{ background: a.vehicle_mode === 'navette' ? '#d4a017' : '#c2571a' }}>{a.vehicle_mode === 'navette' ? '⛴' : a.vehicle_mode === 'train' ? '🚆' : '🚌'}</span>
+        <div><small>{leg === 'quai' ? 'Embarquement en cours' : 'En route'}</small><b>{a.vehicle_mode === 'navette' ? 'Embarcadère' : 'Contrôle des billets à bord'}</b></div></section>
       <section className="card">
         <h2>À bord</h2>
         <div className="gauge"><div style={{ width: Math.min(100, onboard / cap * 100) + '%' }} /></div>
@@ -160,8 +161,8 @@ function Shuttle({ a, reload }: { a: any; reload: () => void }) {
           {leg === 'quai' ? <button className="big-btn" onClick={() => setLeg('navigation')}>Départ du quai</button>
             : <button className="big-btn" onClick={() => { setLeg('quai'); setOnboard(0); }}>Arrivée · débarquement</button>}
         </div>
-        <h2 style={{ marginTop: 16 }}>Prochains départs</h2>
-        <div className="chips">{deps.map((d) => <span key={+d} className="chip">{time(d.toISOString())}</span>)}</div>
+        {a.vehicle_mode === 'navette' && <><h2 style={{ marginTop: 16 }}>Prochains départs</h2>
+        <div className="chips">{deps.map((d) => <span key={+d} className="chip">{time(d.toISOString())}</span>)}</div></>}
       </section>
       {leg === 'quai' && <Validator a={a} onDone={() => { setOnboard((n) => n + 1); reload(); }} />}
     </>
@@ -194,6 +195,8 @@ function Taxi({ a }: { a: any }) {
           {mine.status === 'accepted' && <button className="big-btn" onClick={() => step('arrived', 'Client prévenu de votre arrivée')}>Je suis arrivé</button>}
           {mine.status === 'arrived' && <button className="big-btn" onClick={() => step('in_progress', 'Course démarrée')}>Démarrer la course</button>}
           {mine.status === 'in_progress' && <button className="big-btn" onClick={() => step('completed', 'Course terminée')}>Terminer la course</button>}
+          {mine.status === 'completed' || mine.payment_id ? null : a.tpe_id && <TpeSale a={a} purpose="ride" ride={mine} label="Encaisser la course (TPE Corail Pay)" />}
+          {mine.source === 'kiosk' && <p className="muted">Course commandée depuis la borne {mine.client_name}{mine.paid_on_account ? ' · facturée en compte au partenaire' : ''}</p>}
           <a className="btn" target="_blank" rel="noreferrer"
              href={`https://www.openstreetmap.org/directions?route=${mine.pickup_lat},${mine.pickup_lng};${mine.dropoff_lat},${mine.dropoff_lng}`}>Itinéraire</a>
         </section>
@@ -208,6 +211,33 @@ function Taxi({ a }: { a: any }) {
         </section>
       )}
     </>
+  );
+}
+
+// Encaissement sur le TPE Corail Pay du véhicule (ticket papier ou course)
+function TpeSale({ a, purpose, ride, label }: { a: any; purpose: 'ticket' | 'ride'; ride?: any; label: string }) {
+  const { api } = useApp();
+  const act = useAction();
+  const [pay, setPay] = useState<any | null>(null);
+  const [ticket, setTicket] = useState<any | null>(null);
+  useEffect(() => {
+    if (!pay || pay.status !== 'pending') return;
+    const t = setInterval(async () => {
+      const p = (await api.select('payments', { eq: { id: pay.id } }))[0];
+      if (p && p.status !== 'pending') { setPay(p); if (p.status === 'succeeded' && purpose === 'ticket') setTicket(await api.rpc('payment_ticket', { p_payment: p.id })); }
+    }, 2500);
+    return () => clearInterval(t);
+  }, [pay?.id, pay?.status]);
+  const start = async () => { setTicket(null); const p = await act(() => api.rpc('create_terminal_payment', { p_assignment: a.id, p_purpose: purpose, p_amount: null, p_ride: ride?.id ?? null })); if (p) setPay(p); };
+  return (
+    <section className="card">
+      {!pay || pay.status !== 'pending' ? <button className="big-btn navy" onClick={start}>💳 {label}</button> : (
+        <div className="verdict ok" style={{ background: '#274a72' }}><b>Présentez le TPE au client · {money(pay.amount, pay.currency)}</b>
+          <span>Carte, mobile money ou QR Corail Pay sur le terminal</span>
+          {api.mode === 'demo' && <button className="btn" onClick={() => act(() => api.simulatePayment!(pay.id, true))}>Simuler le paiement sur le TPE</button>}</div>)}
+      {pay?.status === 'succeeded' && <div className="verdict ok"><b>✓ Paiement accepté</b>{ticket?.code && <span>Ticket à remettre : <b style={{ fontSize: 22 }}>{ticket.code}</b> · correspondances {ticket.window_min} min</span>}</div>}
+      {pay?.status === 'failed' && <div className="verdict ko"><b>✕ Paiement refusé</b></div>}
+    </section>
   );
 }
 

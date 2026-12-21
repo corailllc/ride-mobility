@@ -7,30 +7,31 @@ import {
 } from '../shared/ui';
 import { MapView } from '../shared/map';
 import { StopsPage, RouteEditor, NetworkMap, STATUS, MODE_OPTS, fareFields, fareCols, passFields, passCols } from '../shared/network';
+import { useCompany, livePoints, OpsRoom, Devices, Partners, Intercity, Stations, Ads, Billing, Accounting, Marketing } from './modules';
 import { MODES, MODE_LABEL, ENERGY_LABEL, STATUS_LABEL, ROLE_LABEL, money, dateTime, time, today, PURPOSE_LABEL } from '../shared/labels';
 
 const NAV: NavItem[] = [
   { id: 'tableau', label: 'Tableau de bord', icon: '◉' },
+  { id: 'salle', label: 'Salle de contrôle', icon: '⛶' },
   { id: 'dispatching', label: 'Dispatching', icon: '⇆', group: 'Exploitation' },
   { id: 'flotte', label: 'Flotte', icon: '🚌', group: 'Exploitation' },
   { id: 'chauffeurs', label: 'Chauffeurs', icon: '🧑‍✈️', group: 'Exploitation' },
   { id: 'equipe', label: 'Équipe', icon: '👥', group: 'Exploitation' },
+  { id: 'equipements', label: 'Équipements', icon: '📟', group: 'Exploitation' },
+  { id: 'partenaires', label: 'Partenaires et bornes', icon: '🏨', group: 'Exploitation' },
   { id: 'villes', label: 'Villes', icon: '🏙', group: 'Réseau' },
   { id: 'lignes', label: 'Lignes', icon: '〰', group: 'Réseau' },
   { id: 'arrets', label: 'Arrêts', icon: '📍', group: 'Réseau' },
+  { id: 'stations', label: 'Stations et AVI', icon: '🖥', group: 'Réseau' },
+  { id: 'grandes-lignes', label: 'Train et autocar', icon: '🚆', group: 'Réseau' },
   { id: 'tarifs', label: 'Tarifs', icon: '₣', group: 'Commercial' },
   { id: 'abonnements', label: 'Abonnements', icon: '🎫', group: 'Commercial' },
   { id: 'recettes', label: 'Recettes', icon: '≡', group: 'Commercial' },
+  { id: 'regie', label: 'Régie publicitaire', icon: '📣', group: 'Commercial' },
+  { id: 'marketing', label: 'Marketing', icon: '✉', group: 'Commercial' },
+  { id: 'facturation', label: 'Facturation', icon: '🧾', group: 'Gestion' },
+  { id: 'comptabilite', label: 'Comptabilité', icon: '📒', group: 'Gestion' },
 ];
-
-function useCompany() {
-  const { profile } = useApp();
-  const cid: string = profile!.company_id;
-  const links = useQuery((a) => a.select('company_cities', { eq: { company_id: cid } }), [cid], ['company_cities']).data;
-  const ids = (links ?? []).map((l) => l.city_id);
-  const cities = useQuery((a) => ids.length ? a.select('v_cities', { in: { id: ids }, order: 'name' }) : Promise.resolve([]), [ids.join()], ['cities']).data;
-  return { cid, cities: links ? cities : null, isAdmin: profile!.role === 'company_admin' };
-}
 
 function App() {
   const [[page = 'tableau']] = useRoute();
@@ -38,7 +39,10 @@ function App() {
   const P: Record<string, () => JSX.Element> = {
     tableau: Dashboard, dispatching: Dispatching, flotte: Fleet, chauffeurs: Drivers, equipe: Team, villes: Cities,
     lignes: Lines, arrets: Stops, tarifs: Fares, abonnements: Passes, recettes: Revenue,
+    equipements: Devices, partenaires: Partners, stations: Stations, 'grandes-lignes': Intercity, regie: Ads,
+    marketing: Marketing, facturation: Billing, comptabilite: Accounting,
   };
+  if (page === 'salle') return <OpsRoom />;
   const Page = P[page] ?? Dashboard;
   return <ConsoleLayout product="Console compagnie" subtitle={profile?.company_name} nav={NAV} route={page}><Page /></ConsoleLayout>;
 }
@@ -47,16 +51,14 @@ function App() {
 function Dashboard() {
   const { cid, cities } = useCompany();
   const k = useQuery((a) => a.rpc('company_kpis', { p_company: cid }), [cid], ['payments', 'vehicles', 'ride_requests']).data;
-  const veh = useQuery((a) => a.select('vehicles', { eq: { company_id: cid } }), [cid], ['vehicles']).data;
+  const veh = useQuery((a) => a.select('v_live_vehicles', { eq: { company_id: cid } }), [cid], ['vehicles', 'assignments']).data;
   const lines = useQuery((a) => a.select('v_lines', { eq: { company_id: cid } }), [cid], ['lines']).data;
   const ls = useQuery((a) => a.select('v_line_stops', { order: 'seq' }), [], ['line_stops']).data;
   const asg = useQuery((a) => a.select('v_assignments', { eq: { company_id: cid, status: 'in_progress' } }), [cid], ['assignments']).data;
   const c = cities?.[0];
   const mapLines = (lines ?? []).map((l) => ({ id: l.id, color: l.color, label: 'Ligne ' + l.code,
     points: (ls ?? []).filter((s) => s.line_id === l.id).map((s) => [s.lat, s.lng] as [number, number]) }));
-  const live = (veh ?? []).filter((v) => v.last_lat && v.status === 'in_service')
-    .map((v) => ({ id: v.id, lat: v.last_lat, lng: v.last_lng, kind: 'vehicle' as const, text: v.fleet_number.replace(/^R./, ''),
-      color: v.mode === 'taxi' ? '#2f7fc1' : v.mode === 'navette' ? '#d4a017' : '#3f9446', label: `${v.fleet_number} · ${v.battery_pct ?? '—'} %` }));
+  const live = livePoints(veh ?? []);
   return (
     <section className="page">
       <header className="page-head"><div><h1>Tableau de bord</h1><p className="muted">Aujourd’hui, en temps réel.</p></div></header>
@@ -73,7 +75,7 @@ function Dashboard() {
         </div>
         <div className="card"><h2>En service</h2>
           <Table rows={asg} empty="Aucun service en cours" cols={[
-            { key: 'fleet_number', label: 'Véhicule' }, { key: 'driver_name', label: 'Chauffeur' },
+            { key: 'call_sign', label: 'Indicatif', render: (r) => <b>{r.call_sign}</b> }, { key: 'fleet_number', label: 'Véhicule' }, { key: 'driver_name', label: 'Chauffeur' },
             { key: 'line_code', label: 'Ligne', render: (r) => r.line_code ? <span className="pill" style={{ background: r.line_color }}>{r.line_code}</span> : MODE_LABEL[r.vehicle_mode] },
             { key: 'passengers', label: 'Voyageurs' }, { key: 'started_at', label: 'Depuis', render: (r) => time(r.started_at) }]} />
         </div>
@@ -118,12 +120,12 @@ function Dispatching() {
           <button className="btn primary" onClick={newOne}>+ Nouveau service</button></div></header>
       <Table rows={asg.data ? rows : null} onRow={setEdit} empty="Aucun service ce jour-là" cols={[
         { key: 'starts_at', label: 'Horaire', render: (r) => `${time(r.starts_at)} – ${time(r.ends_at)}` },
-        { key: 'driver_name', label: 'Chauffeur' }, { key: 'fleet_number', label: 'Véhicule' },
+        { key: 'driver_name', label: 'Chauffeur', render: (r) => <><b>{r.call_sign}</b> {r.driver_name}</> }, { key: 'fleet_number', label: 'Véhicule' },
         { key: 'line_code', label: 'Ligne', render: (r) => r.line_code ? <span className="pill" style={{ background: r.line_color }}>{r.line_code}</span> : MODE_LABEL[r.vehicle_mode] + ' à la demande' },
         { key: 'passengers', label: 'Voyageurs' }, { key: 'status', label: 'Statut', render: (r) => <Badge v={r.status} /> }]} />
       <div className="card"><h2>Courses en attente d’un chauffeur</h2>
         <Table rows={rides} empty="Aucune course en attente" cols={[
-          { key: 'requested_at', label: 'Demandée', render: (r) => time(r.requested_at) }, { key: 'mode', label: 'Mode', render: (r) => MODE_LABEL[r.mode] },
+          { key: 'requested_at', label: 'Demandée', render: (r) => time(r.requested_at) }, { key: 'source', label: 'Origine', render: (r) => r.source === 'kiosk' ? 'Borne · ' + (r.client_name ?? '') : 'App' },
           { key: 'pickup_label', label: 'Départ' }, { key: 'dropoff_label', label: 'Arrivée' },
           { key: 'distance_km', label: 'Distance', render: (r) => r.distance_km + ' km' }, { key: 'quoted_amount', label: 'Prix', render: (r) => money(r.quoted_amount) }]} />
         <p className="muted" style={{ marginBottom: 0 }}>Les chauffeurs de taxi en service voient ces courses dans leur app et les acceptent.</p>
@@ -175,7 +177,7 @@ function Drivers() {
     <section className="page">
       <header className="page-head"><div><h1>Chauffeurs</h1><p className="muted">Chaque chauffeur reçoit un accès à l’app chauffeur, adaptée à son métier.</p></div>
         {isAdmin && <button className="btn primary" onClick={() => setEdit({ modes: ['bus'], status: 'active' })}>+ Ajouter un chauffeur</button>}</header>
-      <Table rows={d.data} onRow={isAdmin ? setEdit : undefined} cols={[{ key: 'full_name', label: 'Nom' }, { key: 'phone', label: 'Téléphone' },
+      <Table rows={d.data} onRow={isAdmin ? setEdit : undefined} cols={[{ key: 'call_sign', label: 'Indicatif', render: (r) => <b>{r.call_sign}</b> }, { key: 'full_name', label: 'Nom' }, { key: 'phone', label: 'Téléphone' },
         { key: 'modes', label: 'Métier', render: (r) => (r.modes ?? []).map((m: string) => MODE_LABEL[m]).join(', ') },
         { key: 'license_no', label: 'Permis' }, { key: 'license_expiry', label: 'Expire le' },
         { key: 'status', label: 'Statut', render: (r) => <Badge v={r.status} /> }]} />
@@ -312,7 +314,8 @@ function Revenue() {
         <Stat label="Validations" value={v?.length ?? '…'} sub={`dont ${(v ?? []).filter((x) => x.kind === 'transfer').length} correspondances`} /></div>
       <div className="grid2">
         <div className="card"><h2>Paiements</h2><Table rows={p} cols={[{ key: 'created_at', label: 'Date', render: (r) => dateTime(r.created_at) },
-          { key: 'purpose', label: 'Motif', render: (r) => PURPOSE_LABEL[r.purpose] }, { key: 'amount', label: 'Montant', render: (r) => money(r.amount, r.currency) },
+          { key: 'purpose', label: 'Motif', render: (r) => PURPOSE_LABEL[r.purpose] }, { key: 'channel', label: 'Canal', render: (r) => r.channel === 'tpe' ? 'TPE' : r.channel === 'kiosk' ? 'Borne' : 'App' },
+          { key: 'amount', label: 'Montant', render: (r) => money(r.amount, r.currency) },
           { key: 'status', label: 'Statut', render: (r) => <Badge v={r.status} /> }]} /></div>
         <div className="card"><h2>Validations</h2><Table rows={v} cols={[{ key: 'validated_at', label: 'Heure', render: (r) => dateTime(r.validated_at) },
           { key: 'line_code', label: 'Ligne' }, { key: 'fleet_number', label: 'Véhicule' },

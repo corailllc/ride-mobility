@@ -1,4 +1,4 @@
-name: Déployer la landing page et les apps (démo)
+name: Déployer la landing page et les apps
 
 on:
   push:
@@ -31,18 +31,15 @@ jobs:
       - name: Tests de la base de données
         working-directory: app
         run: npm ci && npm run test:db
-      # Sans secrets Supabase, les apps sont construites en mode démo
-      - name: Construire les 4 apps
+      - name: Construire les apps (production Supabase et démo)
         working-directory: app
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: npm run build
+        run: npm run build && npm run build:demo
       - name: Assembler le site
         run: |
           mkdir -p site
           cp -r landing/. site/
           cp -r app/dist site/app
+          cp -r app/dist-demo site/demo
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

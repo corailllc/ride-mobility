@@ -38,6 +38,8 @@ export interface Api {
   checkout(paymentId: string): Promise<{ url?: string; simulated?: boolean }>;
   /** Mode démo : simule la réponse de Corail Pay */
   simulatePayment?(paymentId: string, success: boolean): Promise<void>;
+  /** Appel d'une fonction serveur (Edge Function) */
+  invoke<T = any>(fn: string, body: Row): Promise<T>;
   /** Abonnement aux changements (temps réel en production, sondage en démo) */
   watch(tables: string[], cb: () => void): () => void;
 }
@@ -54,6 +56,7 @@ export async function getApi(): Promise<Api> {
   } else {
     const { createDemoApi } = await import('./demoApi');
     current = await createDemoApi();
+    (window as any).__rideDemo = current; // inspection en mode démo
   }
   return current;
 }

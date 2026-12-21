@@ -1,0 +1,7 @@
+{
+  "appId": "com.corail.ridemobility.voyageur",
+  "appName": "RIDE",
+  "webDir": "apk-www",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}

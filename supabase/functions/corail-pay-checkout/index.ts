@@ -1,16 +1,19 @@
-// Envoie une intention de paiement à Corail Pay et renvoie la page de paiement.
-// HYPOTHÈSE D'API à aligner sur la spécification réelle de Corail Pay :
-//   POST {CORAIL_PAY_API_URL}/v1/checkout-sessions   (Authorization: Bearer {CORAIL_PAY_API_KEY})
-//   corps  : { merchant_id, amount, currency, reference, description, return_url, webhook_url }
-//   réponse: { id, checkout_url }
+// Crée une session de paiement Corail Pay (API marchand) et renvoie la page de paiement.
+//   POST https://merchant.corail-pay.com/api/v1/checkout/sessions
+//   En-têtes : Authorization: Bearer <clé marchand cpk_test_… / cpk_live_…>, Idempotency-Key
+//   Corps    : { amount: "25.00", currency, description, reference, successUrl, cancelUrl }
+// La clé identifie le compte marchand (Ride Mobility Congo · CG 977 62 9385).
+// Secrets : CORAIL_PAY_API_KEY (obligatoire), CORAIL_PAY_API_URL (facultatif).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { cors, json } from './cors.ts';
 
+const API = (Deno.env.get('CORAIL_PAY_API_URL') ?? 'https://merchant.corail-pay.com/api/v1').replace(/\/$/, '');
+const ZERO_DECIMAL = new Set(['XAF', 'XOF']); // francs CFA : pas de centimes
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  if (!Deno.env.get('CORAIL_PAY_API_URL') || !Deno.env.get('CORAIL_PAY_API_KEY')) {
-    return json({ error: 'Corail Pay n’est pas encore configuré sur le serveur' }, 503);
-  }
+  const key = Deno.env.get('CORAIL_PAY_API_KEY');
+  if (!key) return json({ error: 'Corail Pay n’est pas encore configuré sur le serveur' }, 503);
   const auth = req.headers.get('Authorization') ?? '';
   const user = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -21,25 +24,32 @@ Deno.serve(async (req) => {
   if (error || !pay) return json({ error: 'Paiement introuvable' }, 404);
   if (pay.status !== 'pending') return json({ error: 'Paiement déjà traité' }, 409);
 
-  // Compte marchand : celui de la compagnie, sinon le compte réseau de Corail
-  let merchant = Deno.env.get('CORAIL_PAY_NETWORK_MERCHANT_ID') ?? '';
   if (pay.company_id) {
-    const { data: acc } = await admin.from('corail_pay_accounts').select('*').eq('company_id', pay.company_id).single();
+    const { data: acc } = await admin.from('corail_pay_accounts').select('enabled').eq('company_id', pay.company_id).single();
     if (!acc?.enabled) return json({ error: 'Paiements Corail Pay non activés pour cette compagnie' }, 400);
-    merchant = acc.merchant_id;
   }
 
-  const r = await fetch(`${Deno.env.get('CORAIL_PAY_API_URL')}/v1/checkout-sessions`, {
+  const cur = String(pay.currency ?? 'XAF').toUpperCase();
+  const amount = ZERO_DECIMAL.has(cur) ? String(Math.round(Number(pay.amount))) : Number(pay.amount).toFixed(2);
+  const back = return_url || 'https://corailllc.github.io/ride-mobility/app/passenger/';
+  const sep = back.includes('?') ? '&' : '?';
+
+  const r = await fetch(`${API}/checkout/sessions`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${Deno.env.get('CORAIL_PAY_API_KEY')}`, 'Content-Type': 'application/json', 'Idempotency-Key': pay.id },
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': `ride-${pay.id}` },
     body: JSON.stringify({
-      merchant_id: merchant, amount: Number(pay.amount), currency: pay.currency, reference: pay.id,
-      description: `RIDE Mobility · ${pay.purpose}`, return_url,
-      webhook_url: `${Deno.env.get('SUPABASE_URL')}/functions/v1/corail-pay-webhook`,
+      amount, currency: cur,
+      description: `RIDE Mobility · ${pay.purpose}`,
+      reference: pay.id,
+      successUrl: `${back}${sep}paiement=ok&ref=${pay.id}`,
+      cancelUrl: `${back}${sep}paiement=annule&ref=${pay.id}`,
     }),
   });
-  if (!r.ok) return json({ error: 'Corail Pay indisponible', status: r.status }, 502);
-  const session = await r.json();
-  await admin.from('payments').update({ provider_ref: session.id, checkout_url: session.checkout_url }).eq('id', pay.id);
-  return json({ checkout_url: session.checkout_url });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) return json({ error: body?.error?.message ?? body?.message ?? 'Corail Pay indisponible', status: r.status }, 502);
+  const s = body.data ?? body;
+  const url = s.url ?? s.checkoutUrl ?? s.checkout_url ?? s.paymentUrl;
+  const id = s.id ?? s.sessionId ?? s.session_id;
+  await admin.from('payments').update({ provider_ref: id, checkout_url: url }).eq('id', pay.id);
+  return json({ checkout_url: url, session_id: id });
 });

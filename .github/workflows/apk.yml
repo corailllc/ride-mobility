@@ -1,0 +1,51 @@
+name: APK de l'app voyageur
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/apk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+      - run: npm run apk:www
+      - name: Projet Android (Capacitor)
+        run: |
+          npm i --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npx cap add android
+          npx cap sync android
+      - name: Compiler l'APK
+        working-directory: app/android
+        run: ./gradlew assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk ride-voyageur.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ride-voyageur-apk
+          path: app/ride-voyageur.apk
+      - name: Publier dans les releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest ride-voyageur.apk --title "APK RIDE voyageur (dernière version)" \
+            --notes "APK de test (debug) de l'app voyageur, connectée au projet Supabase de production. Installation : autoriser les sources inconnues sur Android."

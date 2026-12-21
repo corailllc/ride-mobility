@@ -156,6 +156,7 @@ export async function createDemoApi(): Promise<Api> {
       changed(); return id;
     },
     async checkout() { return { simulated: true }; },
+    async invoke(fn) { throw new Error(`Mode démo : la fonction serveur « ${fn} » n’est disponible qu’en production`); },
     async simulatePayment(id, success) {
       await service(`select confirm_payment($1, $2, $3)`, [id, 'CP-DEMO-' + Date.now().toString(36).toUpperCase(), success]);
       changed();

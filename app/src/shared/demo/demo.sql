@@ -1,20 +1,13 @@
 -- Comptes et activité de démonstration (mode démo uniquement, jamais en production)
--- Compagnie de démonstration : son rattachement à Ouesso crée automatiquement
--- les lignes 10 et 11 à partir des tracés de référence.
-insert into companies (id, country_id, name, contact_email, modes) values
- ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000000c9',
-  'Ride Mobility Ouesso', 'contacts@corail-holding.com', '{bus,taxi}');
-insert into company_cities values ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001');
-insert into corail_pay_accounts (company_id, merchant_id, environment, enabled) values
- ('00000000-0000-0000-0000-00000000a001', 'RIDE-OUESSO-SANDBOX', 'sandbox', true);
-
+-- La compagnie Ride Mobility Congo vient de congo.sql ; son rattachement à Ouesso
+-- a créé automatiquement les lignes 10 et 11 à partir des tracés de référence.
 insert into vehicles (company_id, city_id, mode, fleet_number, model, energy, capacity, battery_pct)
-select '00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001', 'bus',
+select '00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-00000000b001', 'bus',
        'RB-' || lpad(n::text, 3, '0'), 'Yutong E12 (à confirmer par appel d’offres)', 'electric', 80, 100
 from generate_series(1, 19) n;
 insert into vehicles (company_id, city_id, mode, fleet_number, model, energy, capacity) values
- ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001', 'taxi', 'RT-001', 'Berline électrique', 'electric', 4),
- ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000b001', 'taxi', 'RT-002', 'Berline électrique', 'electric', 4);
+ ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-00000000b001', 'taxi', 'RT-001', 'Berline électrique', 'electric', 4),
+ ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-00000000b001', 'taxi', 'RT-002', 'Berline électrique', 'electric', 4);
 
 insert into auth.users (id, email, raw_user_meta_data) values
  ('00000000-0000-0000-0000-0000000000a1', 'jack@corail-holding.com', '{"full_name":"Jack Ondze · Corail LLC"}'),
@@ -27,25 +20,25 @@ insert into auth.users (id, email, raw_user_meta_data) values
  ('00000000-0000-0000-0000-0000000000e1', 'voyageur@exemple.cg', '{"full_name":"Merveille Nkounkou"}');
 
 update profiles set role = 'super_admin' where id = '00000000-0000-0000-0000-0000000000a1';
-update profiles set role = 'company_admin', company_id = '00000000-0000-0000-0000-00000000a001'
+update profiles set role = 'company_admin', company_id = '00000000-0000-0000-0000-00000000a0c0'
  where id = '00000000-0000-0000-0000-0000000000a2';
-update profiles set role = 'dispatcher', company_id = '00000000-0000-0000-0000-00000000a001'
+update profiles set role = 'dispatcher', company_id = '00000000-0000-0000-0000-00000000a0c0'
  where id = '00000000-0000-0000-0000-0000000000a3';
-update profiles set role = 'driver', company_id = '00000000-0000-0000-0000-00000000a001', phone = '+242 06 000 00 00'
+update profiles set role = 'driver', company_id = '00000000-0000-0000-0000-00000000a0c0', phone = '+242 06 000 00 00'
  where id::text like '00000000-0000-0000-0000-0000000000d%';
 update profiles set phone = '+242 05 000 00 00', city_id = '00000000-0000-0000-0000-00000000b001'
  where id = '00000000-0000-0000-0000-0000000000e1';
 
 insert into drivers (id, company_id, modes, license_no, license_expiry) values
- ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-00000000a001', '{bus}', 'CG-D-10421', '2028-06-30'),
- ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-00000000a001', '{taxi}', 'CG-B-55310', '2027-11-30'),
- ('00000000-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-00000000a001', '{bus}', 'CG-D-10988', '2028-02-28'),
- ('00000000-0000-0000-0000-0000000000d5', '00000000-0000-0000-0000-00000000a001', '{bus}', 'CG-D-11002', '2027-09-30');
+ ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-00000000a0c0', '{bus}', 'CG-D-10421', '2028-06-30'),
+ ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-00000000a0c0', '{taxi}', 'CG-B-55310', '2027-11-30'),
+ ('00000000-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-00000000a0c0', '{bus}', 'CG-D-10988', '2028-02-28'),
+ ('00000000-0000-0000-0000-0000000000d5', '00000000-0000-0000-0000-00000000a0c0', '{bus}', 'CG-D-11002', '2027-09-30');
 
 -- Services du jour
 insert into assignments (company_id, driver_id, vehicle_id, line_id, starts_at, ends_at, status, started_at)
-select '00000000-0000-0000-0000-00000000a001', d, (select id from vehicles where fleet_number = v),
-       (select id from lines where code = l and company_id = '00000000-0000-0000-0000-00000000a001'),
+select '00000000-0000-0000-0000-00000000a0c0', d, (select id from vehicles where fleet_number = v),
+       (select id from lines where code = l and company_id = '00000000-0000-0000-0000-00000000a0c0'),
        (date_trunc('day', now() at time zone 'Africa/Brazzaville') + interval '5 hours') at time zone 'Africa/Brazzaville',
        (date_trunc('day', now() at time zone 'Africa/Brazzaville') + interval '22 hours') at time zone 'Africa/Brazzaville', s::assignment_status,
        case when s = 'in_progress' then now() - interval '2 hours' end
@@ -72,10 +65,72 @@ values ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000
 
 insert into ride_requests (city_id, company_id, passenger_id, mode, pickup_label, pickup_lat, pickup_lng,
   dropoff_label, dropoff_lat, dropoff_lng, distance_km, quoted_amount, status, driver_id, requested_at, completed_at)
-values ('00000000-0000-0000-0000-00000000b001', '00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000000e1',
+values ('00000000-0000-0000-0000-00000000b001', '00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-0000000000e1',
   'taxi', 'Marché de Ouésso', 1.61573, 16.05726, 'Aéroport de Ouésso', 1.6179, 16.0456, 1.71, 1000, 'completed',
   '00000000-0000-0000-0000-0000000000d2', now() - interval '2 days', now() - interval '2 days' + interval '9 minutes');
 
 insert into payments (company_id, passenger_id, amount, currency, purpose, status, provider_ref, confirmed_at) values
- ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000000e1', 1000, 'XAF', 'ride', 'succeeded', 'CP-DEMO-0002', now() - interval '2 days'),
- ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000000e1', 3000, 'XAF', 'ride', 'succeeded', 'CP-DEMO-0003', now() - interval '3 hours');
+ ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-0000000000e1', 1000, 'XAF', 'ride', 'succeeded', 'CP-DEMO-0002', now() - interval '2 days'),
+ ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-0000000000e1', 3000, 'XAF', 'ride', 'succeeded', 'CP-DEMO-0003', now() - interval '3 hours');
+
+-- ---------------------------------------------------------------------
+-- Partenaires, équipements, régie, info trafic (démo)
+-- Jetons de démonstration des appareils (à saisir dans les apps Borne, Tablette, TPE, AVI) :
+--   demo-borne-hotel · demo-tablette-rt001 · demo-tpe-rt001 · demo-tpe-rb001 · demo-valideur-rb001 · demo-avi-gare
+-- ---------------------------------------------------------------------
+insert into clients (id, company_id, city_id, kind, name, contact_name, email, phone, lat, lng, commission_pct, on_account) values
+ ('00000000-0000-0000-0000-0000000c1001', '00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-00000000b001', 'venue',
+  'Hôtel Résidence Ouesso', 'Réception', 'reception@exemple.cg', '+242 06 000 00 01', 1.61504, 16.04543, 10, true),
+ ('00000000-0000-0000-0000-0000000c1002', '00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-00000000b003', 'venue',
+  'Hôtel Elaïs', 'Conciergerie', 'concierge@exemple.cg', '+242 06 000 00 02', -4.7756, 11.8517, 10, true),
+ ('00000000-0000-0000-0000-0000000c1003', '00000000-0000-0000-0000-00000000a0c0', null, 'advertiser',
+  'Corail Pay', 'Marketing', 'marketing@corail-holding.com', null, null, null, 0, false);
+
+insert into devices (company_id, type, label, vehicle_id, stop_id, client_id, token_hash, last_seen_at) values
+ ('00000000-0000-0000-0000-00000000a0c0', 'kiosk', 'Borne taxi · Hôtel Résidence Ouesso', null, null, '00000000-0000-0000-0000-0000000c1001',
+  encode(digest('demo-borne-hotel', 'sha256'), 'hex'), now()),
+ ('00000000-0000-0000-0000-00000000a0c0', 'tablet', 'Tablette pub · RT-001', (select id from vehicles where fleet_number = 'RT-001'), null, null,
+  encode(digest('demo-tablette-rt001', 'sha256'), 'hex'), now()),
+ ('00000000-0000-0000-0000-00000000a0c0', 'tpe', 'TPE Corail Pay · RT-001', (select id from vehicles where fleet_number = 'RT-001'), null, null,
+  encode(digest('demo-tpe-rt001', 'sha256'), 'hex'), now()),
+ ('00000000-0000-0000-0000-00000000a0c0', 'tpe', 'TPE Corail Pay · RB-001', (select id from vehicles where fleet_number = 'RB-001'), null, null,
+  encode(digest('demo-tpe-rb001', 'sha256'), 'hex'), now()),
+ ('00000000-0000-0000-0000-00000000a0c0', 'validator', 'Valideur porte avant · RB-001', (select id from vehicles where fleet_number = 'RB-001'), null, null,
+  encode(digest('demo-valideur-rb001', 'sha256'), 'hex'), now()),
+ ('00000000-0000-0000-0000-00000000a0c0', 'avi_screen', 'Écran AVI · Gare routière Stelimac', null, (select id from stops where code = 'GAR'), null,
+  encode(digest('demo-avi-gare', 'sha256'), 'hex'), now()),
+ ('00000000-0000-0000-0000-00000000a0c0', 'router', 'Routeur 5G · RB-001', (select id from vehicles where fleet_number = 'RB-001'), null, null,
+  null, now() - interval '2 hours');
+update devices set settings = '{"provider":"Corail Telecom","portal":"Portail captif fourni par Corail Telecom"}' where type = 'router';
+
+insert into ad_campaigns (company_id, advertiser_id, title, media_url, duration_s, target_modes, cpm, priority) values
+ ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-0000000c1003', 'Payez avec Corail Pay', '../demo-pub-corailpay.jpg', 10, '{bus,taxi}', 4000, 2),
+ ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-0000000c1001', 'Hôtel Résidence Ouesso', '../demo-pub-ride.jpg', 8, '{taxi}', 3000, 1);
+
+insert into disruptions (company_id, city_id, line_id, severity, title, message) values
+ ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-00000000b001',
+  (select id from lines where code = '11' and company_id = '00000000-0000-0000-0000-00000000a0c0'), 'warning',
+  'Travaux RN2 vers Ketta', 'Ralentissements entre le carrefour de Pako et Mokéko : prévoir 10 minutes de plus.');
+
+-- Taxis à Brazzaville et Pointe-Noire, en service près de Poto-Poto et de la gare
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000d6', 'taxi.bzv@ride-congo.cg', '{"full_name":"Brice Mavoungou"}'),
+ ('00000000-0000-0000-0000-0000000000d7', 'taxi.pnr@ride-congo.cg', '{"full_name":"Aïcha Loemba"}'),
+ ('00000000-0000-0000-0000-0000000000d8', 'autocar@autocars-express.cg', '{"full_name":"Joël Massamba"}');
+update profiles set role = 'driver', company_id = '00000000-0000-0000-0000-00000000a0c0'
+ where id in ('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000000d7');
+update profiles set role = 'driver', company_id = '00000000-0000-0000-0000-00000000a0d2' where id = '00000000-0000-0000-0000-0000000000d8';
+insert into drivers (id, company_id, modes) values
+ ('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-00000000a0c0', '{taxi}'),
+ ('00000000-0000-0000-0000-0000000000d7', '00000000-0000-0000-0000-00000000a0c0', '{taxi}'),
+ ('00000000-0000-0000-0000-0000000000d8', '00000000-0000-0000-0000-00000000a0d2', '{autocar}');
+insert into vehicles (company_id, city_id, mode, fleet_number, plate, model, capacity, status, last_lat, last_lng, last_seen_at) values
+ ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-00000000b002', 'taxi', 'RT-101', 'BZ-101-RC', 'Berline électrique', 4, 'in_service', -4.2612, 15.2810, now()),
+ ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-00000000b003', 'taxi', 'RT-201', 'PN-201-RC', 'Berline électrique', 4, 'in_service', -4.7795, 11.8640, now()),
+ ('00000000-0000-0000-0000-00000000a0d2', '00000000-0000-0000-0000-00000000b002', 'autocar', 'AE-01', 'BZ-AE-01', 'Autocar 49 places', 79, 'available', null, null, null);
+insert into assignments (company_id, driver_id, vehicle_id, starts_at, ends_at, status, started_at)
+select c::uuid, d::uuid, (select id from vehicles where fleet_number = v), now() - interval '1 hour', now() + interval '10 hours', s::assignment_status,
+       case when s = 'in_progress' then now() - interval '1 hour' end
+from (values ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-0000000000d6', 'RT-101', 'in_progress'),
+             ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-0000000000d7', 'RT-201', 'in_progress'),
+             ('00000000-0000-0000-0000-00000000a0d2', '00000000-0000-0000-0000-0000000000d8', 'AE-01', 'planned')) x(c, d, v, s);

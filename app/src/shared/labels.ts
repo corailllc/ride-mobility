@@ -1,16 +1,16 @@
-export const MODES = ['bus', 'taxi', 'navette', 'train', 'tram', 'scooter'] as const;
+export const MODES = ['bus', 'taxi', 'navette', 'train', 'tram', 'autocar', 'scooter'] as const;
 export type Mode = (typeof MODES)[number];
 
 export const MODE_LABEL: Record<string, string> = {
-  bus: 'Bus', taxi: 'Taxi', navette: 'Navette fluviale', train: 'Train', tram: 'Tram', scooter: 'Scooter',
+  bus: 'Bus', taxi: 'Taxi', navette: 'Navette fluviale', train: 'Train', tram: 'Tram', autocar: 'Autocar', scooter: 'Moto-taxi',
 };
 export const MODE_COLOR: Record<string, string> = {
-  bus: '#3f9446', taxi: '#2f7fc1', navette: '#d4a017', train: '#274a72', tram: '#5b6fd6', scooter: '#8a5cc7',
+  bus: '#3f9446', taxi: '#2f7fc1', navette: '#d4a017', train: '#274a72', tram: '#5b6fd6', autocar: '#c2571a', scooter: '#8a5cc7',
 };
 // Nom du métier dans l'app chauffeur
 export const DRIVER_JOB: Record<string, string> = {
   bus: 'Conducteur de bus', taxi: 'Chauffeur de taxi', navette: 'Pilote de navette',
-  train: 'Conducteur de train', tram: 'Conducteur de tram', scooter: 'Livreur scooter',
+  train: 'Conducteur de train', tram: 'Conducteur de tram', autocar: 'Conducteur d’autocar', scooter: 'Conducteur de moto-taxi',
 };
 
 export const ROLE_LABEL: Record<string, string> = {
@@ -25,6 +25,8 @@ export const STATUS_LABEL: Record<string, string> = {
   paid: 'Payé', expired: 'Expiré', refunded: 'Remboursé',
   pending: 'En attente', succeeded: 'Réussi', failed: 'Échoué',
   sandbox: 'Test (sandbox)', production: 'Production',
+  issued: 'Émise', scheduled: 'Programmé', boarding: 'Embarquement', departed: 'Parti', held: 'En attente de paiement', confirmed: 'Confirmée', used: 'Utilisé',
+  info: 'Info', warning: 'Perturbation', blocking: 'Interruption',
 };
 export const FARE_TYPE_LABEL: Record<string, string> = {
   flat: 'Forfait', distance: 'Distance et durée', zone: 'Par zone',
@@ -33,8 +35,15 @@ export const ENERGY_LABEL: Record<string, string> = {
   electric: 'Électrique', hybrid: 'Hybride', diesel: 'Diesel', petrol: 'Essence',
 };
 export const PURPOSE_LABEL: Record<string, string> = {
-  ticket: 'Billet', pass: 'Abonnement', ride: 'Course', wallet_topup: 'Recharge',
+  ticket: 'Billet', pass: 'Abonnement', ride: 'Course', wallet_topup: 'Recharge', booking: 'Voyage',
 };
+export const DEVICE_LABEL: Record<string, string> = {
+  validator: 'Valideur', ticket_reader: 'Lecteur de tickets', tpe: 'TPE Corail Pay', kiosk: 'Borne taxi (partenaire)',
+  tablet: 'Tablette publicitaire', avi_screen: 'Écran AVI (station)', router: 'Routeur 5G (portail Corail Telecom)',
+};
+export const CHANNEL_LABEL: Record<string, string> = { app: 'App', tpe: 'TPE', kiosk: 'Borne', cash: 'Espèces', account: 'En compte' };
+export const CLIENT_KIND: Record<string, string> = { venue: 'Partenaire (hôtel, restaurant…)', business: 'Entreprise', public: 'Administration', advertiser: 'Annonceur' };
+export const duration = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`;
 
 export const money = (n: number | null | undefined, cur = 'XAF') =>
   n == null ? '—' : new Intl.NumberFormat('fr-FR').format(Math.round(Number(n))) + ' ' + (cur === 'XAF' ? 'FCFA' : cur);
