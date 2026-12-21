@@ -7,7 +7,6 @@ import { worker } from '@electric-sql/pglite/worker';
 import stub from './auth-stub.sql?raw';
 import seed from '../../../../supabase/seed.sql?raw';
 import congo from '../../../../supabase/congo.sql?raw';
-import ci from '../../../../supabase/cote_ivoire.sql?raw';
 import demo from './demo.sql?raw';
 
 const migrations = import.meta.glob('../../../../supabase/migrations/*.sql', {
@@ -26,7 +25,6 @@ worker({
         grant all on all sequences in schema public to anon, authenticated;`);
       await db.exec(seed);
       await db.exec(congo);
-      await db.exec(ci);
       await db.exec(demo);
     }
     return db;

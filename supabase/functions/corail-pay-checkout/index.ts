@@ -3,7 +3,7 @@
 //   En-têtes : Authorization: Bearer <clé marchand cpk_test_… / cpk_live_…>, Idempotency-Key
 //   Corps    : { amount: "25.00", currency, description, reference, successUrl, cancelUrl }
 // La clé identifie le compte marchand (Ride Mobility Congo · CG 977 62 9385).
-// Devise : XAF. Secrets : CORAIL_PAY_API_KEY (compte XAF), CORAIL_PAY_API_KEY_XOF (Côte d’Ivoire, plus tard), CORAIL_PAY_API_URL (facultatif).
+// Devise : XAF. Secrets : CORAIL_PAY_API_KEY (compte XAF), CORAIL_PAY_API_URL (facultatif).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { cors, json } from './cors.ts';
 
@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
   }
 
   // Devise de règlement : XAF (Congo, compte CG 977 62 9385). Clé par devise :
-  // CORAIL_PAY_API_KEY = compte XAF ; un autre pays (ex. XOF) exige CORAIL_PAY_API_KEY_XOF.
+  // CORAIL_PAY_API_KEY = compte XAF ; un futur pays dans une autre devise aura sa propre clé.
   const cur = String(pay.currency ?? 'XAF').toUpperCase();
   const key = Deno.env.get(`CORAIL_PAY_API_KEY_${cur}`) ?? (cur === 'XAF' ? Deno.env.get('CORAIL_PAY_API_KEY') : undefined);
   if (!key) return json({ error: `Corail Pay n’est pas encore configuré pour la devise ${cur}` }, 503);

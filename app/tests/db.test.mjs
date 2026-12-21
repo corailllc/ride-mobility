@@ -226,9 +226,6 @@ ok(nInv === 1 && Number(inv.total_ttc) > 0, `facture du partenaire générée ($
 
 // ---------------- Grandes lignes et voyage multimodal ----------------
 await db.exec(fs.readFileSync(R + 'congo.sql', 'utf8'));
-await db.exec(fs.readFileSync(R + 'cote_ivoire.sql', 'utf8'));
-ok((await q(`select merchant_id from corail_pay_accounts where company_id='00000000-0000-0000-0000-00000000a0e1'`))[0].merchant_id === 'CI 991 08 7156', 'Ride Mobility CI relié au marchand Corail Pay CI 991 08 7156');
-ok(Number((await q(`select quote_fare('00000000-0000-0000-0000-00000000b0a1', null, 'scooter', 3, 8) f`))[0].f) === 580, 'moto-taxi Abidjan 3 km = 580 XOF');
 ok((await q(`select count(*)::int n from trips`))[0].n > 100, 'départs train et autocars générés pour 30 jours');
 const day = (await q(`select (current_date + 1)::text d`))[0].d;
 const cmp = await as(pax, async () => q(`select * from search_trips('00000000-0000-0000-0000-00000000b002','00000000-0000-0000-0000-00000000b003',$1)`, [day]));
