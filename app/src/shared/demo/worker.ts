@@ -15,7 +15,7 @@ const migrations = import.meta.glob('../../../../supabase/migrations/*.sql', {
 
 worker({
   async init() {
-    const db = await PGlite.create('idb://ride-demo', { extensions: { pgcrypto } });
+    const db = await PGlite.create('idb://ride-demo', { extensions: { pgcrypto }, relaxedDurability: true });
     const r = await db.query<{ t: string | null }>(`select to_regclass('public.countries')::text as t`);
     if (!r.rows[0].t) {
       await db.exec(stub);
