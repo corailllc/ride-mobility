@@ -2,6 +2,9 @@
 //   POST https://merchant.corail-pay.com/api/v1/checkout/sessions
 //   En-têtes : Authorization: Bearer <clé marchand cpk_test_… / cpk_live_…>, Idempotency-Key
 //   Corps    : { amount: "25.00", currency, description, reference, successUrl, cancelUrl }
+//   Réponse  : { data: { id: "cs_…", object: "checkout.session", status: "open", paymentStatus: "unpaid",
+//              url: "https://app.test.corail-pay.com/client/checkout/cs_…", amountMinor, currency, livemode, expiresAt } }
+//   (vérifié le 21/12/2026 avec la clé de test : 100 XAF → amountMinor 100, session valable 1 h)
 // La clé identifie le compte marchand (Ride Mobility Congo · CG 977 62 9385).
 // Devise : XAF. Secrets : CORAIL_PAY_API_KEY (compte XAF), CORAIL_PAY_API_URL (facultatif).
 import { createClient } from 'npm:@supabase/supabase-js@2';
