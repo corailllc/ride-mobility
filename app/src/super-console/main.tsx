@@ -19,6 +19,7 @@ const NAV: NavItem[] = [
   { id: 'correspondances', label: 'Correspondances', icon: '⇄', group: 'Réseau' },
   { id: 'lignes', label: 'Lignes et tracés', icon: '〰', group: 'Réseau' },
   { id: 'tarifs', label: 'Tarifs des villes', icon: '₣', group: 'Tarification' },
+  { id: 'peages', label: 'Péages', icon: '⛽', group: 'Tarification' },
   { id: 'abonnements', label: 'Abonnements', icon: '🎫', group: 'Tarification' },
   { id: 'corailpay', label: 'Corail Pay', icon: '💳', group: 'Paiements' },
   { id: 'paiements', label: 'Transactions', icon: '≡', group: 'Paiements' },
@@ -30,7 +31,7 @@ function App() {
   const [[page = 'apercu']] = useRoute();
   const P: Record<string, () => JSX.Element> = {
     apercu: Overview, pays: Countries, compagnies: Companies, villes: Cities, arrets: Stops,
-    correspondances: Transfers, lignes: Lines, tarifs: Fares, abonnements: Passes, corailpay: CorailPay,
+    correspondances: Transfers, lignes: Lines, tarifs: Fares, peages: Tolls, abonnements: Passes, corailpay: CorailPay,
     paiements: Payments, utilisateurs: Users, journal: Journal,
   };
   const Page = P[page] ?? Overview;
@@ -222,6 +223,20 @@ function Fares() {
   return <Resource title="Tarifs des villes" intro="Tarif de référence de chaque ville, par mode. Une compagnie peut définir son propre tarif dans sa console : il remplace alors celui-ci pour ses lignes."
     view="v_fare_policies" table="fare_policies" filter={{ company_id: null }} order="city_name"
     cols={fareCols} fields={fareFields(cities)} defaults={{ fare_type: 'flat', transfer_window_min: 90, status: 'active' }} />;
+}
+
+function Tolls() {
+  const { cities } = useRefData();
+  const opts = (cities ?? []).map((c: any) => ({ value: c.id, label: c.name }));
+  return <Resource title="Péages" intro="Gares de péage et ponts payants. Une course en taxi qui passe par l’un d’eux (à moins du rayon indiqué, ou sur le chemin) paie le péage en supplément, détaillé au client."
+    view="v_toll_points" table="toll_points" order="city_name"
+    cols={[{ key: 'city_name', label: 'Ville' }, { key: 'name', label: 'Péage' }, { key: 'amount', label: 'Montant', render: (r: any) => money(r.amount, r.currency_code) },
+      { key: 'radius_km', label: 'Rayon', render: (r: any) => r.radius_km + ' km' }, { key: 'note', label: 'Note' }, { key: 'status', label: 'Statut', render: (r: any) => <Badge v={r.status} /> }]}
+    fields={[{ key: 'city_id', label: 'Ville', type: 'select' as const, options: opts, required: true }, { key: 'name', label: 'Nom', required: true },
+      { key: 'lat', label: 'Latitude', type: 'number' as const, required: true }, { key: 'lng', label: 'Longitude', type: 'number' as const, required: true },
+      { key: 'amount', label: 'Montant', type: 'number' as const, required: true }, { key: 'radius_km', label: 'Rayon (km)', type: 'number' as const },
+      { key: 'note', label: 'Note' }, { key: 'status', label: 'Statut', type: 'select' as const, options: [{ value: 'active', label: 'Actif' }, { value: 'archived', label: 'Archivé' }] }]}
+    defaults={{ radius_km: 0.6, status: 'active', modes: ['taxi'] }} />;
 }
 
 function Passes() {

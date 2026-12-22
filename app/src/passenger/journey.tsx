@@ -23,8 +23,13 @@ export function Journey({ onPay }: { onPay: (p: any) => void }) {
 
 function Search({ onPay, onDone }: { onPay: (p: any) => void; onDone: () => void }) {
   const { api } = useApp();
-  const stops = useQuery((a) => a.select('v_stops', { eq: { status: 'active' }, order: 'city_name' })).data ?? [];
+  const allStops = useQuery((a) => a.select('v_stops', { eq: { status: 'active' }, order: 'city_name' })).data ?? [];
+  const routes = useQuery((a) => a.select('intercity_routes', { eq: { status: 'active' } })).data ?? [];
+  // Seules les villes reliées par une grande ligne (train, autocar) sont proposées
+  const linked = useMemo(() => new Set(allStops.filter((s) => routes.some((r) => r.origin_stop === s.id || r.dest_stop === s.id)).map((s) => s.city_name)), [allStops.length, routes.length]);
+  const stops = useMemo(() => routes.length ? allStops.filter((s) => linked.has(s.city_name)) : allStops, [allStops.length, routes.length, linked]);
   const cities = useMemo(() => [...new Set(stops.map((s) => s.city_name))], [stops]);
+  const [only, setOnly] = useState<string>('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
@@ -44,8 +49,13 @@ function Search({ onPay, onDone }: { onPay: (p: any) => void; onDone: () => void
   useEffect(() => {
     if (!stops.length || from) return;
     const code = (k: string) => deep?.get(k) ? stops.find((s) => s.code === deep.get(k)!.toUpperCase())?.id : undefined;
-    setFrom(code('from') ?? stops.find((s) => s.code === 'POT')?.id ?? stops[0].id);
-    setTo(code('to') ?? stops.find((s) => s.code === 'ELA')?.id ?? stops[stops.length - 1].id);
+    const m = deep?.get('mode');
+    if (m === 'autocar' || m === 'train') setOnly(m);
+    const f0 = code('from') ?? stops.find((s) => s.code === 'POT')?.id ?? stops[0].id;
+    // Destination par défaut : une ville desservie au départ de la gare choisie
+    const r0 = routes.find((r) => r.origin_stop === f0 && (!m || r.mode === m));
+    setFrom(f0);
+    setTo(code('to') ?? (m && r0 ? r0.dest_stop : undefined) ?? stops.find((s) => s.code === 'ELA')?.id ?? stops[stops.length - 1].id);
     if (deep) {
       const d = deep.get('date'); if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= new Date().toISOString().slice(0, 10)) setDate(d);
       if (deep.get('first') === 'bus') setFirst('bus');
@@ -53,7 +63,7 @@ function Search({ onPay, onDone }: { onPay: (p: any) => void; onDone: () => void
       if (code('from') && code('to')) setAuto(true);
       history.replaceState(null, '', location.pathname + location.search);
     }
-  }, [stops.length]);
+  }, [stops.length, routes.length]);
   const S = (id: string) => stops.find((s) => s.id === id);
   const go = async () => {
     const a = S(from), b = S(to); if (!a || !b) return;
@@ -65,7 +75,7 @@ function Search({ onPay, onDone }: { onPay: (p: any) => void; onDone: () => void
     } catch (e: any) { setErr(e.message); setRes([]); }
   };
   useEffect(() => { if (auto && from && to) { setAuto(false); go(); } }, [auto, from, to]);
-  const list = [...(res ?? [])].sort((x, y) => sort === 'price' ? Number(x.total) - Number(y.total) : mins(x.departs_at ?? x.legs[0].departs_at, x.arrives_at ?? x.legs.at(-1).arrives_at) - mins(y.departs_at ?? y.legs[0].departs_at, y.arrives_at ?? y.legs.at(-1).arrives_at));
+  const list = [...(res ?? [])].filter((x) => !only || (x.legs ?? []).some((l: any) => l.mode === only)).sort((x, y) => sort === 'price' ? Number(x.total) - Number(y.total) : mins(x.departs_at ?? x.legs[0].departs_at, x.arrives_at ?? x.legs.at(-1).arrives_at) - mins(y.departs_at ?? y.legs[0].departs_at, y.arrives_at ?? y.legs.at(-1).arrives_at));
   if (pick) return <Book it={pick} from={S(from)} to={S(to)} first={first} last={last} onBack={() => setPick(null)} onPay={onPay} onDone={onDone} />;
   const sel = (v: string, set: (x: string) => void, label: string) => (
     <div className="fld"><small>{label}</small>
@@ -74,7 +84,12 @@ function Search({ onPay, onDone }: { onPay: (p: any) => void; onDone: () => void
       </select></div>);
   return (
     <>
-      <h1>Voyager porte à porte</h1>
+      <h1>{only === 'autocar' ? 'Autocar interurbain' : only === 'train' ? 'Train grandes lignes' : 'Voyager porte à porte'}</h1>
+      <div className="seg sm" role="tablist">
+        <button className={!only ? 'on' : ''} onClick={() => setOnly('')}>Tous</button>
+        <button className={only === 'autocar' ? 'on' : ''} onClick={() => setOnly('autocar')}>🚍 Autocar</button>
+        <button className={only === 'train' ? 'on' : ''} onClick={() => setOnly('train')}>🚆 Train</button>
+      </div>
       <p className="hint">Composez votre trajet : taxi ou bus jusqu’à la gare, train ou autocar, puis taxi ou bus jusqu’à destination. Un prix, un billet par étape.</p>
       {sel(from, setFrom, 'Départ')}
       {sel(to, setTo, 'Arrivée')}

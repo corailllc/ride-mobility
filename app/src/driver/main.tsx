@@ -189,7 +189,17 @@ function Taxi({ a }: { a: any }) {
           <h2>{mine.passenger_name ?? 'Client'}</h2>
           {mine.passenger_phone && <a className="btn" href={'tel:' + mine.passenger_phone}>📞 Appeler le client</a>}
           <p><b>Départ :</b> {mine.pickup_label}<br /><b>Arrivée :</b> {mine.dropoff_label}</p>
-          <p className="muted">{mine.distance_km} km · {money(mine.quoted_amount)}</p>
+          <p className="muted">{mine.distance_km} km · {money(mine.quoted_amount, mine.currency_code)}
+            {(mine.fare_breakdown?.tolls ?? []).length > 0 && <> · péage {money(mine.fare_breakdown.toll_total, mine.currency_code)}</>}
+            {Number(mine.fare_breakdown?.airport_fee) > 0 && <> · supplément aéroport</>}</p>
+          {mine.flight_number && <div className={'flight ' + (mine.flight_status ?? '')}>
+            <b>✈ Vol {mine.flight_number} · {({ scheduled: 'prévu', en_route: 'en vol', landed: 'atterri', delayed: 'retardé', cancelled: 'annulé' } as any)[mine.flight_status] ?? 'suivi'}</b>
+            {mine.pickup_at && <small>Prise en charge conseillée : {time(mine.pickup_at)}{mine.flight_eta ? ` (arrivée ${time(mine.flight_eta)})` : ''}</small>}
+            {mine.driver_notice && <small>{mine.driver_notice}</small>}
+            {api.mode === 'demo' && mine.flight_status !== 'landed' && <button className="btn sm" onClick={async () => {
+              await act(() => api.rpc('set_flight_status', { p_ride: mine.id, p_status: 'landed', p_eta: new Date().toISOString() }), 'Avis reçu : le vol a atterri'); rides.reload(); }}>Démo : simuler l’atterrissage</button>}
+          </div>}
+          {!mine.flight_number && mine.scheduled_at && <p className="muted">Réservée pour {time(mine.scheduled_at)}</p>}
           <MapView center={[mine.pickup_lat, mine.pickup_lng]} height={200} fit
             points={[{ id: 'p', lat: mine.pickup_lat, lng: mine.pickup_lng, kind: 'pin', color: '#3f9446', label: 'Départ' },
               { id: 'd', lat: mine.dropoff_lat, lng: mine.dropoff_lng, kind: 'pin', color: '#c0392b', label: 'Arrivée' }]} />
@@ -205,8 +215,8 @@ function Taxi({ a }: { a: any }) {
         <section className="card"><h2>Courses disponibles</h2>
           {!waiting.length ? <p className="muted">Aucune demande pour l’instant. Restez en service, les demandes arrivent ici.</p> : waiting.map((r) => (
             <div key={r.id} className="offer">
-              <div><b>{r.pickup_label} → {r.dropoff_label}</b><small>{r.distance_km} km · demandé à {time(r.requested_at)}</small></div>
-              <div className="offer-r"><b>{money(r.quoted_amount)}</b>
+              <div><b>{r.pickup_label} → {r.dropoff_label}</b><small>{r.distance_km} km · {r.scheduled_at ? `réservée pour ${time(r.scheduled_at)}` : `demandé à ${time(r.requested_at)}`}{r.flight_number ? ` · ✈ ${r.flight_number}` : ''}</small></div>
+              <div className="offer-r"><b>{money(r.quoted_amount, r.currency_code)}</b>
                 <button className="btn primary" onClick={async () => { await act(() => api.rpc('accept_ride', { p_ride: r.id, p_assignment: a.id }), 'Course acceptée'); rides.reload(); }}>Accepter</button></div>
             </div>))}
         </section>

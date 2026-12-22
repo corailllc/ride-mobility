@@ -59,6 +59,10 @@ export const fareFields = (cities: any[] | null) => [
   { key: 'per_minute', label: 'Prix par minute', type: 'number' as const },
   { key: 'min_amount', label: 'Montant minimum', type: 'number' as const },
   { key: 'transfer_window_min', label: 'Franchise de correspondance (min)', type: 'number' as const, help: '90 = correspondances gratuites pendant 90 minutes' },
+  { key: 'max_amount', label: 'Montant maximum', type: 'number' as const, help: 'Plafond (ex. métro selon la distance)' },
+  { key: 'airport_fee', label: 'Supplément aéroport', type: 'number' as const, help: 'Taxi : départ ou arrivée à un aéroport' },
+  { key: 'night_pct', label: 'Majoration de nuit (%)', type: 'number' as const, help: 'Taxi : entre l’heure de début et l’heure de fin de nuit' },
+  { key: 'night_start', label: 'Début de nuit', help: 'ex. 22:00' }, { key: 'night_end', label: 'Fin de nuit', help: 'ex. 06:00' },
   { key: 'valid_from', label: 'Valable à partir du', type: 'date' as const }, { key: 'valid_to', label: 'Jusqu’au', type: 'date' as const },
   { key: 'status', label: 'Statut', type: 'select' as const, options: STATUS }];
 export const fareCols = [
@@ -68,6 +72,7 @@ export const fareCols = [
   { key: 'per_km', label: '/ km', render: (r: any) => r.per_km ? money(r.per_km, r.currency_code) : '—' },
   { key: 'min_amount', label: 'Minimum', render: (r: any) => r.min_amount ? money(r.min_amount, r.currency_code) : '—' },
   { key: 'transfer_window_min', label: 'Franchise', render: (r: any) => r.transfer_window_min ? r.transfer_window_min + ' min' : '—' },
+  { key: 'airport_fee', label: 'Suppléments', render: (r: any) => [Number(r.airport_fee) ? 'aéroport ' + money(r.airport_fee, r.currency_code) : '', Number(r.night_pct) ? `nuit +${Number(r.night_pct)} %` : ''].filter(Boolean).join(' · ') || '—' },
   { key: 'status', label: 'Statut', render: (r: any) => <Badge v={r.status} /> }];
 
 export const passFields = (cities: any[] | null) => [

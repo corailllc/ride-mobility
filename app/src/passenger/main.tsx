@@ -8,7 +8,7 @@ import { AppRoot, useApp, useQuery, useAction, Badge, Modal } from '../shared/ui
 import { plan, type Fares, type Place } from '../shared/planner';
 import { MapView } from '../shared/map';
 import { Journey } from './journey';
-import { MODE_LABEL, MODE_COLOR, STATUS_LABEL, PURPOSE_LABEL, money, time, dateTime } from '../shared/labels';
+import { MODE_LABEL, MODE_COLOR, STATUS_LABEL, PURPOSE_LABEL, money, time, dateTime, setMoneyCurrency, roundPrice } from '../shared/labels';
 
 const ICON = new URL('../shared/assets/ride-icon.png', import.meta.url).href;
 type Tab = 'home' | 'travel' | 'trips' | 'pass' | 'account';
@@ -22,8 +22,13 @@ function App() {
     if (uid) api.update('profiles', { id: uid }, { city_id: id }).catch(() => {});
   };
   const [tab, setTab] = useState<Tab>(() => (location.hash.startsWith('#voyager') ? 'travel' : 'home'));
-  const cities = useQuery((a) => a.select('cities', { eq: { status: 'active' }, order: 'name' })).data;
+  const allCities = useQuery((a) => a.select('cities', { eq: { status: 'active' }, order: 'name' })).data;
+  const countries = useQuery((a) => a.select('countries')).data ?? [];
+  // Villes avec un réseau urbain (les villes étapes desservies seulement par l'autocar restent dans « Voyager »)
+  const cities = allCities?.filter((c) => !(c.launch_modes ?? []).length || (c.launch_modes ?? []).some((m: string) => ['bus', 'navette', 'metro', 'bike', 'tram'].includes(m)))
+    .map((c: any) => ({ ...c, currency_code: countries.find((k) => k.id === c.country_id)?.currency_code ?? 'XAF' }));
   const city = cities?.find((c) => c.id === pick) ?? cities?.find((c) => c.id === profile?.city_id) ?? cities?.[0];
+  setMoneyCurrency(city?.currency_code);
   const [pay, setPay] = useState<any | null>(null);
   if (!city) return <div className="boot"><span className="spin" />Chargement…</div>;
   return (
@@ -59,7 +64,7 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
   const ride = useQuery((a) => a.select('v_rides', { eq: { passenger_id: uid! }, order: 'requested_at', desc: true, limit: 1 }), [uid], ['ride_requests']);
   const [search, setSearch] = useState<{ mode?: string; to?: any } | null>(null);
   const me = useMe(city);
-  const active = ride.data?.[0] && (!['completed', 'cancelled'].includes(ride.data[0].status) || (ride.data[0].status === 'completed' && !ride.data[0].payment_id))
+  const active = ride.data?.[0] && ride.data[0].city_id === city.id && (!['completed', 'cancelled'].includes(ride.data[0].status) || (ride.data[0].status === 'completed' && !ride.data[0].payment_id))
     ? ride.data[0] : null;
 
   const mapLines = lines.length
@@ -69,6 +74,21 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
     : tpl.map((t) => ({ id: t.id, color: t.color, label: `Ligne ${t.code} · bientôt`,
         points: ts.filter((s) => s.template_id === t.id).map((s) => [s.lat, s.lng] as [number, number]) }));
   const open = (m: string) => m !== 'train' && (!(city.launch_modes ?? []).length || city.launch_modes.includes(m));
+  // Grandes lignes au départ de la ville (autocar, train) : réservables depuis « Bus » et « Train »
+  const routes = useQuery((a) => a.select('intercity_routes', { eq: { status: 'active' } })).data ?? [];
+  const allStops = useQuery((a) => a.select('v_stops', { eq: { status: 'active' } })).data ?? [];
+  const cityStopIds = new Set(stops.map((s) => s.id));
+  const outRoutes = routes.filter((r) => cityStopIds.has(r.origin_stop));
+  const destOf = (r: any) => allStops.find((s) => s.id === r.dest_stop)?.city_name;
+  const coachTo = [...new Set(outRoutes.filter((r) => r.mode === 'autocar').map(destOf).filter(Boolean))];
+  const trainTo = [...new Set(outRoutes.filter((r) => r.mode === 'train').map(destOf).filter(Boolean))];
+  const [busPick, setBusPick] = useState(false);
+  const goTravel = (mode: string) => {
+    const r = outRoutes.find((x) => x.mode === mode); const st = stops.find((s) => s.id === r?.origin_stop);
+    location.hash = `#voyager?mode=${mode}${st ? '&from=' + st.code : ''}`; onTab('travel');
+  };
+  const chips = (['bus', 'taxi', 'navette', 'metro', 'bike', 'train'] as const).filter((m) =>
+    m === 'train' ? trainTo.length > 0 : m === 'metro' ? lines.some((l) => l.mode === 'metro') : open(m) || ((m === 'bus' || m === 'taxi') && !(city.launch_modes ?? []).length));
   const hubs = stops.filter((s) => s.is_hub);
   return (
     <>
@@ -101,10 +121,10 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
         <small>Lignes {tpl.map((t) => t.code).join(' et ')} en préparation{(city.launch_modes ?? []).includes('taxi') ? ' · le taxi est déjà disponible' : ''}</small></div>}
       {active && <RideStatus r={active} onPay={onPay} reload={ride.reload} />}
       <div className="modes chips">
-        {(['bus', 'taxi', 'navette', 'metro', 'train'] as const).filter((m) => m !== 'metro' || lines.some((l) => l.mode === 'metro')).map((m) => (
-          <button key={m} className={'mode-b' + (!open(m) ? ' soon' : '')} style={{ ['--c' as any]: MODE_COLOR[m] }}
-            onClick={() => open(m) && setSearch({ mode: m })} disabled={!open(m)}>
-            <i><ModeIcon m={m} /></i><span>{m === 'navette' ? 'Navette' : MODE_LABEL[m]}{!open(m) && <small> · bientôt</small>}</span>
+        {chips.map((m) => (
+          <button key={m} className="mode-b" style={{ ['--c' as any]: MODE_COLOR[m] }}
+            onClick={() => m === 'train' ? goTravel('train') : m === 'bus' && coachTo.length ? setBusPick(true) : setSearch({ mode: m })}>
+            <i><ModeIcon m={m} /></i><span>{m === 'navette' ? 'Navette' : MODE_LABEL[m]}</span>
           </button>))}
       </div>
       <div className="places">
@@ -121,6 +141,15 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
         </button>
       </div>
       </div>
+      {busPick && <div className="sheet pick-sheet" role="dialog" aria-label="Quel bus ?">
+        <header className="sheet-head"><button className="round" onClick={() => setBusPick(false)} aria-label="Retour">←</button><h2>Quel bus ?</h2></header>
+        <div className="places">
+          <button className="place" onClick={() => { setBusPick(false); setSearch({ mode: 'bus' }); }}>
+            <span className="pl-ic">🚌</span><span className="pl-tx"><b>Bus en ville</b><small>Lignes urbaines de {city.name} · billet valable 90 min</small></span><span className="pl-go">›</span></button>
+          <button className="place" onClick={() => { setBusPick(false); goTravel('autocar'); }}>
+            <span className="pl-ic">🚍</span><span className="pl-tx"><b>Autocar interurbain</b><small>Vers {coachTo.join(', ')} · réservez place et bagages</small></span><span className="pl-go">›</span></button>
+        </div>
+      </div>}
       {search && <Search city={city} stops={stops} me={me} init={search} onClose={() => setSearch(null)} onPay={onPay} onTab={onTab} reloadRide={ride.reload} />}
     </>
   );
@@ -147,6 +176,7 @@ function ModeIcon({ m }: { m: string }) {
     bus: <><rect x="4" y="3" width="16" height="15" rx="3" /><path d="M4 11h16M8 21v-3M16 21v-3" /><circle cx="8" cy="14.5" r="1" /><circle cx="16" cy="14.5" r="1" /></>,
     taxi: <><path d="M5 17h14v-5l-2-5H7l-2 5z" /><path d="M3 12h18M10 4h4v3" /><circle cx="8" cy="17" r="2" /><circle cx="16" cy="17" r="2" /></>,
     navette: <><path d="M3 14h18l-2.5 4h-13z" /><path d="M6 14V9h9l3 5" /><path d="M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1" /></>,
+    bike: <><circle cx="6" cy="16" r="4" /><circle cx="18" cy="16" r="4" /><path d="M6 16l4-8h5l3 8M10 8l2 8M14 5h3" /></>,
     metro: <><rect x="5" y="3" width="14" height="14" rx="4" /><path d="M9 13V7l3 4 3-4v6M8 21l2-4M16 21l-2-4" /></>,
     train: <><rect x="6" y="3" width="12" height="14" rx="3" /><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4" /></>,
   };
@@ -167,7 +197,7 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
   const lineStops = useQuery((a) => a.select('v_line_stops', { order: 'seq' })).data ?? [];
   const transfers = useQuery((a) => a.select('transfers')).data ?? [];
   const fp = useQuery((a) => a.select('fare_policies', { eq: { city_id: city.id } }), [city.id]).data ?? [];
-  const modes = mode === 'navette' ? ['navette'] : mode === 'bus' ? ['bus'] : mode === 'metro' ? ['metro'] : ['bus', 'navette', 'metro'];
+  const modes = mode === 'navette' ? ['navette'] : mode === 'bus' ? ['bus'] : mode === 'metro' ? ['metro'] : mode === 'bike' ? ['bus', 'metro'] : ['bus', 'navette', 'metro'];
   const netLines = lines.filter((l) => modes.includes(l.mode));
   const servedIds = new Set(lineStops.filter((x) => netLines.some((l) => l.id === x.line_id)).map((x) => x.stop_id));
   // Navette : seules les gares desservies ; bus : arrêts desservis ; taxi / multimodal : tous les lieux
@@ -227,22 +257,45 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
   const fares: Fares = {
     bus: Number(pol('bus')?.base_amount ?? 150), navette: Number(pol('navette')?.base_amount ?? 1000), metro: Number(pol('metro')?.base_amount ?? pol('bus')?.base_amount ?? 500),
     window: Number(pol('bus')?.transfer_window_min ?? 90),
-    taxi: (k, m) => { const t = pol('taxi'); if (!t) return Math.round(500 + 150 * k);
-      return Math.round(Math.max(Number(t.min_amount ?? 0), Number(t.base_amount) + Number(t.per_km) * k + Number(t.per_minute) * m) / 50) * 50; },
+    taxi: (k, m) => { const t = pol('taxi'); if (!t) return roundPrice(500 + 150 * k);
+      return roundPrice(Math.max(Number(t.min_amount ?? 0), Number(t.base_amount) + Number(t.per_km) * k + Number(t.per_minute) * m)); },
+    metroKm: pol('metro')?.fare_type === 'distance' ? (k: number) => { const t = pol('metro')!;
+      const v = Math.max(Number(t.min_amount ?? 0), Number(t.base_amount) + Number(t.per_km) * k);
+      return roundPrice(t.max_amount != null ? Math.min(Number(t.max_amount), v) : v); } : undefined,
+    bike: pol('bike') ? (k: number, m: number) => { const t = pol('bike')!;
+      return roundPrice(Math.max(Number(t.min_amount ?? 0), Number(t.base_amount) + Number(t.per_km) * k + Number(t.per_minute) * m)); } : undefined,
   };
   const journeys = useMemo(() => {
     if (!origin || !dest || (!lines.length && !(isTaxi && !multi))) return null;
     if (km([origin.lat, origin.lng], [dest.lat, dest.lng]) < 0.15) return [];
     if (isTaxi && !multi) return plan(origin, dest, { stops: [], lineStops: [], lines: [], transfers: [] }, fares, { allowTaxi: true }).filter((j) => j.id === 'taxi');
-    return plan(origin, dest, { stops, lineStops: lineStops as any, lines: netLines as any, transfers: transfers as any }, fares, { modes, allowTaxi: mode !== 'navette' });
+    return plan(origin, dest, { stops, lineStops: lineStops as any, lines: netLines as any, transfers: transfers as any },
+      mode === 'bike' || isTaxi ? fares : { ...fares, bike: undefined }, { modes, allowTaxi: mode !== 'navette' && mode !== 'bike' });
   }, [origin?.lat, origin?.lng, dest?.lat, dest?.lng, lines.length, lineStops.length, transfers.length, fp.length, mode, multi]);
   useEffect(() => setSel(0), [journeys]);
-  const j = journeys?.[sel];
+  // Taxi : devis serveur (péages, supplément aéroport, nuit), réservation à l'avance, numéro de vol
+  const [when, setWhen] = useState('');
+  const [flight, setFlight] = useState('');
+  const [tq, setTq] = useState<any>(null);
+  const airportNear = (p: Place | null) => !!p && stops.some((x) => x.kind === 'airport' && km([x.lat, x.lng], [p.lat, p.lng]) < 2);
+  const atAirport = isTaxi && (airportNear(origin) || airportNear(dest));
+  const fromAirport = isTaxi && airportNear(origin);
+  useEffect(() => {
+    setTq(null);
+    if (!origin || !dest || !(isTaxi || mode === undefined)) return;
+    let live = true;
+    api.rpc('taxi_quote', { p_city: city.id, p_mode: 'taxi', p_plat: origin.lat, p_plng: origin.lng, p_dlat: dest.lat, p_dlng: dest.lng,
+      p_at: when ? new Date(when).toISOString() : null }).then((q: any) => live && setTq(q)).catch(() => {});
+    return () => { live = false; };
+  }, [origin?.lat, origin?.lng, dest?.lat, dest?.lng, when]);
+  const shown = journeys && tq ? journeys.map((x) => x.id === 'taxi'
+    ? { ...x, price: Number(tq.total), legs: x.legs.map((l) => ({ ...l, price: Number(tq.total) })) } : x) : journeys;
+  const j = shown?.[sel];
   const list = choice.filter((s) => s.name.toLowerCase().includes(q.toLowerCase()) && s.id !== origin?.stopId);
-  const LEG_COLOR: Record<string, string> = { walk: '#8b958f', taxi: MODE_COLOR.taxi };
+  const LEG_COLOR: Record<string, string> = { walk: '#8b958f', taxi: MODE_COLOR.taxi, bike: MODE_COLOR.bike };
   const mapLines = j ? j.legs.map((l, i) => l.kind === 'ride'
     ? { id: 'leg' + i, color: l.line.color, label: `${MODE_LABEL[l.mode]} ${l.line.code}`, points: l.stops.map((s) => [s.lat, s.lng] as [number, number]), road: l.mode !== 'navette' && l.mode !== 'metro', weight: 6 }
-    : { id: 'leg' + i, color: LEG_COLOR[l.kind], dash: l.kind === 'walk' ? '4 8' : '10 6', weight: 4, label: l.kind === 'walk' ? 'À pied' : 'Taxi',
+    : { id: 'leg' + i, color: LEG_COLOR[l.kind], dash: l.kind === 'walk' ? '4 8' : '10 6', weight: 4, label: l.kind === 'walk' ? 'À pied' : l.kind === 'bike' ? 'Vélo ou trottinette' : 'Taxi',
         points: [[l.from.lat, l.from.lng], [l.to.lat, l.to.lng]] as [number, number][], road: l.kind === 'taxi' }) : [];
   const mapPoints = j ? [
     { id: 'o', lat: origin!.lat, lng: origin!.lng, kind: (from === 'me' ? 'me' : 'pin') as any, label: origin!.label, color: '#11161a' },
@@ -250,27 +303,30 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
       kind: (k === 0 || k === l.stops.length - 1 ? 'hub' : 'stop') as any, color: l.line.color })) : []),
     { id: 'd', lat: dest!.lat, lng: dest!.lng, kind: 'pin' as const, label: dest!.label, color: '#d43d3d' }] : [];
   const bookTaxi = async (a: Place, b: Place) => {
+    const direct = a === origin && b === dest;
     const r = await act(() => api.rpc('request_ride', { p_city: city.id, p_mode: 'taxi', p_pickup_label: a.label, p_pickup_lat: a.lat,
-      p_pickup_lng: a.lng, p_dropoff_label: b.label, p_dropoff_lat: b.lat, p_dropoff_lng: b.lng }), 'Taxi demandé : recherche d’un chauffeur');
+      p_pickup_lng: a.lng, p_dropoff_label: b.label, p_dropoff_lat: b.lat, p_dropoff_lng: b.lng,
+      p_scheduled_at: direct && when ? new Date(when).toISOString() : null, p_flight: direct && atAirport && flight.trim() ? flight.trim() : null }),
+      direct && atAirport && flight.trim() ? `Taxi réservé : suivi du vol ${flight.trim().toUpperCase()} activé` : direct && when ? 'Taxi réservé' : 'Taxi demandé : recherche d’un chauffeur');
     if (r) { reloadRide(); onClose(); }
   };
-  const title = mode === 'navette' ? 'Navette fluviale' : mode === 'metro' ? 'Itinéraire en métro' : mode === 'bus' ? 'Itinéraire en bus' : mode === 'taxi' ? 'Commander un taxi' : 'Trouver un trajet';
+  const title = mode === 'navette' ? 'Navette fluviale' : mode === 'metro' ? 'Itinéraire en métro' : mode === 'bike' ? 'Vélo ou trottinette' : mode === 'bus' ? 'Itinéraire en bus' : mode === 'taxi' ? 'Commander un taxi' : 'Trouver un trajet';
   const hm = (m: number) => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
   const at = (m: number) => new Date(Date.now() + m * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const resultsView = (<>
-          {j && <div className="trip-map"><MapView center={[dest!.lat, dest!.lng]} lines={mapLines} points={mapPoints} fit fitKey={journeys!.length + ':' + sel + ':' + j.id} height={260} /></div>}
+          {j && <div className="trip-map"><MapView center={[dest!.lat, dest!.lng]} lines={mapLines} points={mapPoints} fit fitKey={shown!.length + ':' + sel + ':' + j.id} height={260} /></div>}
           <h3 className="pax-h3">Itinéraires proposés</h3>
-          {journeys === null && <p className="muted">Calcul des itinéraires…</p>}
-          {journeys?.length === 0 && <p className="muted">Aucun itinéraire trouvé pour l’instant : essayez un autre arrêt de départ ou le taxi.</p>}
+          {shown === null && <p className="muted">Calcul des itinéraires…</p>}
+          {shown?.length === 0 && <p className="muted">Aucun itinéraire trouvé pour l’instant : essayez un autre arrêt de départ ou le taxi.</p>}
           <div className="opts">
-            {journeys?.map((x, i) => (
+            {shown?.map((x, i) => (
               <div key={x.id + i} className={'opt jr' + (i === sel ? ' on' : '')} onClick={() => setSel(i)} role="button" tabIndex={0}
                    style={{ ['--c' as any]: (x.legs.find((l) => l.kind === 'ride') as any)?.line?.color ?? MODE_COLOR.taxi }}>
                 <div className="row between"><span className="jr-tag">{x.tag}</span><b>{x.price ? money(x.price) : 'Gratuit'}</b></div>
                 <div className="row between"><b className="jr-time">{at(0)} → {at(x.minutes)}</b><span>{hm(x.minutes)}</span></div>
                 <div className="jr-legs">{x.legs.map((l, k) => (
                   <span key={k} className={'leg ' + l.kind}>
-                    {l.kind === 'walk' ? <>🚶 {l.minutes} min</> : l.kind === 'taxi' ? <>🚕 {l.minutes} min</>
+                    {l.kind === 'walk' ? <>🚶 {l.minutes} min</> : l.kind === 'taxi' ? <>🚕 {l.minutes} min</> : l.kind === 'bike' ? <>🚲 {l.minutes} min</>
                       : <><i style={{ background: (l as any).line.color }}>{(l as any).line.code}</i>{(l as any).mode === 'navette' ? '⛴' : (l as any).mode === 'metro' ? '🚇' : '🚌'} {l.minutes} min</>}
                   </span>))}</div>
                 <small className="muted">{x.transfers === 0 ? 'Direct' : `${x.transfers} correspondance${x.transfers > 1 ? 's' : ''}`}
@@ -281,10 +337,27 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
                         <small>Montée à <b>{l.from.label}</b> · attente ~{l.wait} min · {l.stops.length - 1} arrêt{l.stops.length > 2 ? 's' : ''} · descente à <b>{l.to.label}</b>{l.price ? ` · ${money(l.price)}` : ' · inclus (correspondance)'}</small></>
                       : l.kind === 'taxi' ? <><b>Taxi</b> {l.from.label} → {l.to.label}<br /><small>{l.minutes} min · {l.km.toFixed(1)} km · {money(l.price)}</small>
                           {x.id !== 'taxi' && <button className="btn sm" onClick={(e) => { e.stopPropagation(); bookTaxi(l.from, l.to); }}>Commander ce taxi</button>}</>
+                      : l.kind === 'bike' ? <><b>Vélo ou trottinette</b> jusqu’à {l.to.label}<br /><small>{l.minutes} min · {l.km.toFixed(1)} km · {money(l.price)} · en libre-service</small></>
                       : <><b>À pied</b> jusqu’à {l.to.label}<br /><small>{l.minutes} min · {(l.km * 1000).toFixed(0)} m</small></>}
                   </li>))}</ol>}
+                {i === sel && x.id === 'taxi' && tq && <div className="fare-bd">
+                  <span>Course {money(tq.base)}</span>
+                  {(tq.tolls ?? []).map((t: any) => <span key={t.name}>Péage · {t.name} {money(t.amount)}</span>)}
+                  {Number(tq.airport_fee) > 0 && <span>Supplément aéroport {money(tq.airport_fee)}</span>}
+                  {Number(tq.night) > 0 && <span>Majoration de nuit +{Number(tq.night_pct)} % {money(tq.night)}</span>}
+                </div>}
+                {i === sel && x.id === 'taxi' && isTaxi && <div className="when" onClick={(e) => e.stopPropagation()}>
+                  <div className="fld"><small>Prise en charge</small>
+                    <input type="datetime-local" value={when} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+                      onChange={(e) => setWhen(e.target.value)} aria-label="Heure de prise en charge" />
+                    <small>{when ? 'Réservation à l’avance' : 'Maintenant (laisser vide)'}</small></div>
+                  {atAirport && <div className="fld"><small>{fromAirport ? 'Numéro de vol (arrivée)' : 'Numéro de vol (départ)'}</small>
+                    <input value={flight} onChange={(e) => setFlight(e.target.value)} placeholder="ex. AF886, ET935, UA924" autoCapitalize="characters" aria-label="Numéro de vol" />
+                    <small>{fromAirport ? 'Nous suivons le vol : le chauffeur est prévenu à l’atterrissage et vient au bon moment.' : 'Indiquez votre vol : nous vous déposons à temps pour l’enregistrement.'}</small></div>}
+                </div>}
                 {i === sel && (x.id === 'taxi'
-                  ? <button className="cta" onClick={() => bookTaxi(origin!, dest!)}>Commander un taxi</button>
+                  ? <button className="cta" onClick={() => bookTaxi(origin!, dest!)}>{when || (atAirport && flight.trim()) ? 'Réserver ce taxi' : 'Commander un taxi'}</button>
+                  : x.id === 'bike' ? <p className="muted"><small>Déverrouillez un vélo ou une trottinette en libre-service près de vous ; le prix est indicatif.</small></p>
                   : x.legs.some((l) => l.kind === 'ride') && <button className="cta" onClick={() => { onClose(); onTab('pass'); }}>Voyager avec mon Go Pass</button>)}
               </div>))}
           </div>
@@ -367,7 +440,10 @@ function RideStatus({ r, onPay, reload }: { r: any; onPay: (p: any) => void; rel
   };
   return (
     <div className="ride-card">
-      <div><b>{msg[r.status]}</b><small>{r.pickup_label} → {r.dropoff_label} · {money(r.quoted_amount)}</small></div>
+      <div><b>{r.status === 'requested' && r.scheduled_at ? `Taxi réservé · ${dateTime(r.scheduled_at)}` : msg[r.status]}</b>
+        <small>{r.pickup_label} → {r.dropoff_label} · {money(r.quoted_amount, r.currency_code)}</small>
+        {r.flight_number && <small>✈ Vol {r.flight_number} · {({ scheduled: 'prévu', en_route: 'en vol', landed: 'atterri', delayed: 'retardé', cancelled: 'annulé' } as any)[r.flight_status] ?? 'suivi'}
+          {r.flight_eta ? ` · ${time(r.flight_eta)}` : ''}</small>}</div>
       {r.status === 'requested' && <button className="btn sm" onClick={async () => { await act(() => api.rpc('cancel_my_ride', { p_ride: r.id }), 'Course annulée'); reload(); }}>Annuler</button>}
       {r.status === 'completed' && !r.payment_id && <button className="btn sm primary" onClick={pay}>Payer</button>}
     </div>

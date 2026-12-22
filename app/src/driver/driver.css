@@ -50,3 +50,7 @@
 .offer small { display: block; color: #aab6ad; }
 .offer-r { display: grid; gap: 6px; justify-items: end; }
 .drv .chip { background: #343a38; color: #f1f4f1; border-color: #4a524e; }
+.flight { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: #eef4fb; color: #14243a; margin: 8px 0; }
+.flight.landed { background: #e6f4e7; }
+.flight.delayed, .flight.cancelled { background: #fdf0e6; }
+.flight small { color: #4a5560; }

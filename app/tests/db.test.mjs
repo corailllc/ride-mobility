@@ -232,6 +232,7 @@ await db.exec(fs.readFileSync(R + 'brazzaville_bus_2.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'brazzaville_reseau_3.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'abidjan.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'abidjan.sql', 'utf8')); // rejouable
+for (const f of ['dmv.sql', 'pointe_noire_bus.sql', 'intercity_congo.sql', 'taxi_supplements.sql', 'dmv.sql', 'intercity_congo.sql']) await db.exec(fs.readFileSync(R + f, 'utf8'));
 { const r = await q(`select string_agg(s.code, '>' order by ts.seq) c, max(ts.minutes) mn from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '25' and t.city_id = '00000000-0000-0000-0000-00000000b002'`);
   ok(r[0].c === 'CCF>MOU>MOK>SAD>MCP>MFI>HMF' && r[0].mn > 15 && r[0].mn < 90, 'Ligne 25 CCF → Hôpital de Mfilou : ' + r[0].c + ' · ' + r[0].mn + ' min'); }
 { const r = await q(`select string_agg(s.code, '>' order by ts.seq) c from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '1' and t.city_id = '00000000-0000-0000-0000-00000000b002'`);
@@ -267,6 +268,25 @@ ok(dup || new Set(seat2).size === seat2.length, 'une place ne peut pas être ven
 const rideSeg = await as(pax, async () => (await q(`select * from request_segment_ride($1)`, [segs[0].id]))[0]);
 ok(rideSeg.status === 'requested' && rideSeg.payment_id, 'taxi de la 1re étape commandé, déjà payé');
 
+const DMV = '00000000-0000-0000-0000-00000000b0f1', BZV = '00000000-0000-0000-0000-00000000b002', PNR = '00000000-0000-0000-0000-00000000b003';
+{ const r = await q(`select mode::text m, count(*)::int n from lines where city_id = $1 group by 1 order by 1`, [DMV]);
+  const n = Object.fromEntries(r.map((x) => [x.m, x.n]));
+  ok(n.metro === 6 && n.bus === 6, `DMV : ${n.metro} lignes de métro, ${n.bus} lignes Metrobus`);
+  ok((await q(`select currency_code c from countries where iso_code = 'US'`))[0].c === 'USD', 'DMV en dollars'); }
+{ const t = (await q(`select taxi_quote($1, 'taxi', 38.8977, -77.0074, 38.9559, -77.4479) q`, [DMV]))[0].q;
+  ok(t.currency === 'USD' && Number(t.toll_total) > 0 && Number(t.airport_fee) === 3 && /\.\d{1,2}$|^\d+$/.test(String(t.base)),
+     `taxi Union Station → Dulles : ${t.total} $ dont péage ${t.toll_total} $ et aéroport ${t.airport_fee} $`); }
+{ const t = (await q(`select taxi_quote($1, 'taxi', -4.2634, 15.2429, -4.40, 15.12, null, null, '2026-12-22 23:30+01') q`, [BZV]))[0].q;
+  ok(Number(t.toll_total) === 1000 && Number(t.night) > 0, `taxi Brazzaville de nuit par le péage RN1 : ${t.total} FCFA (péage ${t.toll_total}, nuit ${t.night})`); }
+ok((await q(`select count(*)::int n from lines where city_id = $1 and mode = 'bus'`, [PNR]))[0].n === 6, 'Pointe-Noire : 6 lignes de bus actives');
+{ const day = (await q(`select (current_date + 1)::text d`))[0].d;
+  const r = await as(pax, async () => q(`select * from search_trips($1, '00000000-0000-0000-0000-00000000b004', $2)`, [BZV, day]));
+  ok(r.length >= 2, `autocars Brazzaville → Oyo : ${r.length} départs dès ${r[0]?.price} XAF`); }
+{ const r = await as(pax, async () => (await q(`select * from request_ride($1, 'taxi', 'Aéroport Maya-Maya', -4.2517, 15.2530, 'Poto-Poto', -4.2589, 15.2836, null, null, now() + interval '3 hours', 'af 886')`, [BZV]))[0]);
+  ok(r.flight_number === 'AF886' && r.flight_status === 'scheduled' && Number(r.fare_breakdown.airport_fee) === 500, `course aéroport avec vol ${r.flight_number}, supplément ${r.fare_breakdown.airport_fee} FCFA`);
+  await q(`select set_flight_status($1, 'landed', now())`, [r.id]);
+  const v = (await q(`select flight_status, driver_notice, pickup_at from v_rides where id = $1`, [r.id]))[0];
+  ok(v.flight_status === 'landed' && /atterri/.test(v.driver_notice) && v.pickup_at, 'vol atterri : avis au chauffeur et heure de prise en charge'); }
 const ABJ = '00000000-0000-0000-0000-00000000b0a1';
 const abl = await q(`select mode::text m, count(*)::int n from lines where city_id = $1 and company_id = '00000000-0000-0000-0000-00000000a0e1' group by 1 order by 1`, [ABJ]);
 const nb = Object.fromEntries(abl.map((r) => [r.m, r.n]));

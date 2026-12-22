@@ -103,3 +103,8 @@ html, body { background: var(--bg); }
 .pick-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
 .pick-actions .btn.ghost { background: #fff; border: 1.5px solid var(--line); color: var(--ink); border-radius: 14px; font-weight: 700; }
 .rb-row { width: 100%; }
+.fare-bd { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; color: var(--ink2); margin: 4px 0; }
+.fare-bd span + span::before { content: '+ '; }
+.when { display: grid; gap: 8px; margin: 6px 0; }
+.when .fld small:last-child { color: var(--ink2); font-size: 11px; }
+.pick-sheet .places { margin-top: 8px; }

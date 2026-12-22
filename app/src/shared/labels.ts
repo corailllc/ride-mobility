@@ -1,11 +1,11 @@
-export const MODES = ['bus', 'taxi', 'navette', 'metro', 'train', 'tram', 'autocar', 'scooter'] as const;
+export const MODES = ['bus', 'taxi', 'navette', 'metro', 'bike', 'train', 'tram', 'autocar', 'scooter'] as const;
 export type Mode = (typeof MODES)[number];
 
 export const MODE_LABEL: Record<string, string> = {
-  bus: 'Bus', taxi: 'Taxi', navette: 'Navette fluviale', metro: 'Métro', train: 'Train', tram: 'Tram', autocar: 'Autocar', scooter: 'Moto-taxi',
+  bus: 'Bus', taxi: 'Taxi', navette: 'Navette fluviale', metro: 'Métro', bike: 'Vélo · trottinette', train: 'Train', tram: 'Tram', autocar: 'Autocar', scooter: 'Moto-taxi',
 };
 export const MODE_COLOR: Record<string, string> = {
-  bus: '#3f9446', taxi: '#2f7fc1', navette: '#d4a017', metro: '#c8102e', train: '#274a72', tram: '#5b6fd6', autocar: '#c2571a', scooter: '#8a5cc7',
+  bus: '#3f9446', taxi: '#2f7fc1', navette: '#d4a017', metro: '#c8102e', bike: '#e2557a', train: '#274a72', tram: '#5b6fd6', autocar: '#c2571a', scooter: '#8a5cc7',
 };
 // Nom du métier dans l'app chauffeur
 export const DRIVER_JOB: Record<string, string> = {
@@ -45,8 +45,20 @@ export const CHANNEL_LABEL: Record<string, string> = { app: 'App', tpe: 'TPE', k
 export const CLIENT_KIND: Record<string, string> = { venue: 'Partenaire (hôtel, restaurant…)', business: 'Entreprise', public: 'Administration', advertiser: 'Annonceur' };
 export const duration = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`;
 
-export const money = (n: number | null | undefined, cur = 'XAF') =>
-  n == null ? '—' : new Intl.NumberFormat('fr-FR').format(Math.round(Number(n))) + ' ' + (cur === 'XAF' ? 'FCFA' : cur);
+// Devise courante (celle de la ville choisie) : FCFA sans centimes (XAF, XOF), dollar au cent
+let CUR = 'XAF';
+export const setMoneyCurrency = (c?: string | null) => { if (c) CUR = c; };
+export const currentCurrency = () => CUR;
+export const isCfa = (c = CUR) => c === 'XAF' || c === 'XOF';
+export const money = (n: number | null | undefined, cur?: string | null) => {
+  const c = cur || CUR;
+  if (n == null) return '—';
+  if (isCfa(c)) return new Intl.NumberFormat('fr-FR').format(Math.round(Number(n))) + ' FCFA';
+  const v = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n));
+  return c === 'USD' ? v + ' $' : v + ' ' + c;
+};
+/** arrondi d'un prix calculé : 50 FCFA près pour le franc CFA, au cent pour les autres devises */
+export const roundPrice = (n: number, c = CUR) => isCfa(c) ? Math.round(n / 50) * 50 : Math.round(n * 100) / 100;
 export const dateTime = (s?: string | null) =>
   s ? new Date(s).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
 export const time = (s?: string | null) =>
