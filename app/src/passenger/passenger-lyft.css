@@ -1,0 +1,91 @@
+/* =====================================================================
+   App voyageur · style « ride-hailing » (carte plein écran, feuille du bas,
+   cartes blanches arrondies, gros boutons d’action). Couleurs RIDE.
+   ===================================================================== */
+:root { --ink: #11161a; --ink2: #5d666d; --line: #e7eaec; --bg: #f4f5f6; --card: #fff; --brand: #3f9446; --brand-d: #2f7a36; }
+html, body { background: var(--bg); }
+.pax { background: var(--bg); color: var(--ink); }
+.pax .muted, .pax small { color: var(--ink2); }
+.pax-screen { gap: 12px; }
+.round { background: #fff; color: var(--ink); border: 0; box-shadow: 0 2px 10px rgba(0,0,0,.16); }
+
+/* Accueil : carte plein cadre + feuille */
+.home-hero { position: relative; margin: -12px -14px 0; }
+.hero-map .map { border-radius: 0 !important; }
+.pax-map.hero-map, .pax-map.hero-map .leaflet-container { height: 58vh !important; min-height: 300px; }
+.hero-top { position: absolute; top: 10px; left: 12px; right: 12px; z-index: 500; display: grid; gap: 8px; pointer-events: none; }
+.hero-top > * { pointer-events: auto; }
+.pax-top.float { grid-template-columns: 44px 1fr 44px; }
+.pax-top.float .pax-brand { justify-self: center; background: #fff; border-radius: 999px; padding: 4px 14px 6px; box-shadow: 0 2px 10px rgba(0,0,0,.14); }
+.pax-top.float .pax-brand img { height: 26px; }
+.pax-top.float .pax-brand b { color: var(--ink); font-size: 12px; }
+.pax-top.float .pax-brand small { display: none; }
+.city-pick { justify-self: center; margin: 0; height: 38px; background: #fff; border: 0; box-shadow: 0 2px 10px rgba(0,0,0,.14); padding: 0 12px; }
+.city-pick select { color: var(--ink); font-size: 14px; }
+.city-pick::after { color: var(--ink2); }
+.home-sheet { position: relative; z-index: 2; margin: -22px -14px 0; background: var(--card); border-radius: 22px 22px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.10); padding: 10px 16px 20px; display: grid; gap: 14px; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: #d5d9dc; justify-self: center; }
+.search { background: var(--bg); color: var(--ink); min-height: 56px; border-radius: 14px; font-size: 18px; gap: 12px; }
+.search b { font-weight: 700; }
+.search .sq { width: 10px; height: 10px; background: var(--ink); border-radius: 2px; flex: none; }
+.modes.chips { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; gap: 8px; justify-content: start; padding-bottom: 2px; }
+.modes.chips .mode-b { display: flex; align-items: center; gap: 8px; background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 14px 6px 6px; font-weight: 600; font-size: 14px; }
+.modes.chips .mode-b i { width: 36px; height: 36px; border: 0; background: #fff; color: var(--c); box-shadow: inset 0 0 0 2px var(--c); }
+.modes.chips .mode-b i svg { width: 20px; height: 20px; }
+.modes.chips .mode-b small { font-weight: 400; }
+.places { display: grid; }
+.place { display: grid; grid-template-columns: 40px 1fr 16px; align-items: center; gap: 12px; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 12px 2px; text-align: left; cursor: pointer; color: var(--ink); }
+.place:last-child { border-bottom: 0; }
+.pl-ic { width: 40px; height: 40px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; font-size: 17px; }
+.pl-tx b { display: block; font-size: 15px; font-weight: 600; }
+.pl-tx small { font-size: 13px; }
+.pl-go { color: #a9b0b5; font-size: 22px; }
+.soon-card { background: #fff7e6; color: #6b4a00; border-radius: 14px; }
+.ride-card { background: var(--ink); color: #fff; border: 0; border-radius: 16px; }
+.ride-card small { color: #cfd6da; }
+
+/* Barre d’onglets */
+.tabbar { background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -2px 12px rgba(0,0,0,.05); }
+.tabbar button { color: #8a9398; }
+.tabbar button.on { color: var(--ink); font-weight: 700; }
+
+/* Feuilles (recherche, paiement…) */
+.sheet { background: #fff; color: var(--ink); }
+.sheet-head h2 { font-size: 22px; font-weight: 800; }
+.fld { background: var(--bg); border-radius: 12px; }
+.fld .link { color: var(--brand-d); font-weight: 600; }
+.res { background: none; color: var(--ink); border-bottom: 1px solid var(--line); border-radius: 0; }
+.res small { color: var(--ink2); }
+.opt { background: #fff; border: 1.5px solid var(--line); border-radius: 16px; }
+.opt small { color: var(--ink2); }
+.opt.jr.on { border: 2px solid var(--ink); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.jr-tag { color: var(--brand-d); }
+.jr-legs .leg { background: var(--bg); color: var(--ink); }
+.jr-detail { border-left-color: var(--line); }
+.jr-detail li.walk { color: var(--ink2); }
+.cta { background: var(--ink); color: #fff; border-radius: 14px; min-height: 54px; font-size: 16px; }
+.cta:hover { background: #000; }
+.trip-map .map { border-radius: 16px; }
+
+/* Go Pass, trajets, compte */
+.title, .hist { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.title.ok { background: #eaf6eb; } .title.live { background: #e8f0fb; }
+.title small, .hist small, .hint { color: var(--ink2); }
+.buy button { border: 1px solid var(--line); }
+.acct label { color: var(--ink2); }
+.gocard { box-shadow: 0 14px 30px rgba(0,0,0,.18); }
+.sheet { z-index: 2000; }
+.hero-top { z-index: 1100; }
+.hero-map .leaflet-control-zoom { display: none; }
+.tabbar { z-index: 1500; }
+.modal-bg, .cpay { z-index: 2500; }
+.seg { background: var(--bg); }
+.seg button { color: var(--ink2); }
+.seg button.on { background: var(--ink); color: #fff; }
+.optin { color: var(--ink) !important; }
+.soon-card small { color: #6b4a00; }
+.itin { border: 1.5px solid var(--line); }
+.tl-time small, .tl-body small { color: var(--ink2); }
+.tl-price, .total b { color: var(--brand-d); }
+.booking { background: #fff; border: 1px solid var(--line); color: var(--ink); }
+.jr-legs .leg { border-left: 0; }

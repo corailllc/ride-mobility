@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import QRCode from 'qrcode';
 import '../shared/ui.css';
 import './passenger.css';
+import './passenger-lyft.css';
 import { AppRoot, useApp, useQuery, useAction, Badge, Modal } from '../shared/ui';
 import { plan, type Fares, type Place } from '../shared/planner';
 import { MapView } from '../shared/map';
@@ -71,7 +72,18 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
   const hubs = stops.filter((s) => s.is_hub);
   return (
     <>
-      <header className="pax-top">
+      <div className="home-hero">
+      <div className="pax-map hero-map">
+        <MapView center={[city.lat, city.lng]} zoom={14} lines={mapLines} fit fitKey={city.id}
+          fitTo={stops.filter((s) => km([s.lat, s.lng], [city.lat, city.lng]) < 15).map((s) => [s.lat, s.lng] as [number, number])}
+          points={[...stops.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, label: s.name, kind: (s.is_hub ? 'hub' : 'stop') as any })),
+            ...veh.filter((v) => v.last_lat).map((v) => ({ id: v.id, lat: v.last_lat, lng: v.last_lng, kind: 'vehicle' as const,
+              text: v.fleet_number.replace(/^R./, ''), color: MODE_COLOR[v.mode], label: MODE_LABEL[v.mode] + ' ' + v.fleet_number })),
+            ...(me ? [{ id: 'me', lat: me[0], lng: me[1], kind: 'me' as const, label: 'Vous' }] : [])]}
+          onPoint={(id) => { const s = stops.find((x) => x.id === id); if (s) setSearch({ to: s }); }} height="58vh" />
+      </div>
+        <div className="hero-top">
+      <header className="pax-top float">
         <button className="round" onClick={() => onTab('account')} aria-label="Mon compte">◯</button>
         <div className="pax-brand"><img src={ICON} alt="" /><b>RIDE</b><small>Ride with pride</small></div>
         <button className="round" onClick={() => onTab('pass')} aria-label="Mes titres">🔔</button>
@@ -80,35 +92,34 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
         <select value={city.id} onChange={(e) => onCity(e.target.value)} aria-label="Ma ville">
           {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select></label>
-      <button className="search" onClick={() => setSearch({})}><span>⌕</span>Où voulez-vous aller à {city.name} ?</button>
+        </div>
+      </div>
+      <div className="home-sheet">
+        <div className="grab" aria-hidden="true" />
+      <button className="search" onClick={() => setSearch({})}><span className="sq" aria-hidden="true" /><b>Où allez-vous ?</b></button>
       {!lines.length && tpl.length > 0 && <div className="soon-card"><b>Bientôt à {city.name}</b>
         <small>Lignes {tpl.map((t) => t.code).join(' et ')} en préparation{(city.launch_modes ?? []).includes('taxi') ? ' · le taxi est déjà disponible' : ''}</small></div>}
       {active && <RideStatus r={active} onPay={onPay} reload={ride.reload} />}
-      <div className="pax-map">
-        <MapView center={[city.lat, city.lng]} zoom={14} lines={mapLines} fit fitKey={city.id}
-          fitTo={stops.filter((s) => km([s.lat, s.lng], [city.lat, city.lng]) < 15).map((s) => [s.lat, s.lng] as [number, number])}
-          points={[...stops.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, label: s.name, kind: (s.is_hub ? 'hub' : 'stop') as any })),
-            ...veh.filter((v) => v.last_lat).map((v) => ({ id: v.id, lat: v.last_lat, lng: v.last_lng, kind: 'vehicle' as const,
-              text: v.fleet_number.replace(/^R./, ''), color: MODE_COLOR[v.mode], label: MODE_LABEL[v.mode] + ' ' + v.fleet_number })),
-            ...(me ? [{ id: 'me', lat: me[0], lng: me[1], kind: 'me' as const, label: 'Vous' }] : [])]}
-          onPoint={(id) => { const s = stops.find((x) => x.id === id); if (s) setSearch({ to: s }); }} height={230} />
-      </div>
-      <div className="cards-x">
-        {hubs.map((s) => (
-          <button key={s.id} className="dest" onClick={() => setSearch({ to: s })}>
-            <span className="dest-ic" style={{ color: MODE_COLOR[s.modes?.[1] ?? 'bus'] }}>{s.modes?.includes('navette') ? '⛴' : '🚌'}</span>
-            <span><b>{s.name}</b><small>{s.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></span>
-          </button>))}
-      </div>
-      <button className="dest wide" onClick={() => onTab('travel')}><span className="dest-ic">🚆</span>
-        <span><b>Grandes lignes · train et autocar</b><small>Comparez les prix, réservez place et bagages, billet par étape</small></span></button>
-      <h2 className="pax-h2">Choisissez votre mode</h2>
-      <div className="modes">
+      <div className="modes chips">
         {(['bus', 'taxi', 'navette', 'train'] as const).map((m) => (
           <button key={m} className={'mode-b' + (!open(m) ? ' soon' : '')} style={{ ['--c' as any]: MODE_COLOR[m] }}
             onClick={() => open(m) && setSearch({ mode: m })} disabled={!open(m)}>
-            <i><ModeIcon m={m} /></i>{m === 'navette' ? 'Navette' : MODE_LABEL[m]}{!open(m) && <small>bientôt</small>}
+            <i><ModeIcon m={m} /></i><span>{m === 'navette' ? 'Navette' : MODE_LABEL[m]}{!open(m) && <small> · bientôt</small>}</span>
           </button>))}
+      </div>
+      <div className="places">
+        {hubs.slice(0, 5).map((s) => (
+          <button key={s.id} className="place" onClick={() => setSearch({ to: s })}>
+            <span className="pl-ic">{s.modes?.includes('navette') ? '⛴' : /hôpital|chu/i.test(s.name) ? '✚' : '📍'}</span>
+            <span className="pl-tx"><b>{s.name}</b><small>{s.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></span>
+            <span className="pl-go" aria-hidden="true">›</span>
+          </button>))}
+        <button className="place" onClick={() => onTab('travel')}>
+          <span className="pl-ic">🚆</span>
+          <span className="pl-tx"><b>Grandes lignes · train et autocar</b><small>Comparez les prix, réservez place et bagages</small></span>
+          <span className="pl-go" aria-hidden="true">›</span>
+        </button>
+      </div>
       </div>
       {search && <Search city={city} stops={stops} me={me} init={search} onClose={() => setSearch(null)} onPay={onPay} onTab={onTab} reloadRide={ride.reload} />}
     </>
