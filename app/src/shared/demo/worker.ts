@@ -9,6 +9,7 @@ import seed from '../../../../supabase/seed.sql?raw';
 import congo from '../../../../supabase/congo.sql?raw';
 import bzv from '../../../../supabase/brazzaville_bus.sql?raw';
 import nav from '../../../../supabase/brazzaville_navette.sql?raw';
+import bzv2 from '../../../../supabase/brazzaville_bus_2.sql?raw';
 import demo from './demo.sql?raw';
 
 const migrations = import.meta.glob('../../../../supabase/migrations/*.sql', {
@@ -17,7 +18,7 @@ const migrations = import.meta.glob('../../../../supabase/migrations/*.sql', {
 
 worker({
   async init() {
-    const db = await PGlite.create('idb://ride-demo-4', { extensions: { pgcrypto }, relaxedDurability: true });
+    const db = await PGlite.create('idb://ride-demo-5', { extensions: { pgcrypto }, relaxedDurability: true });
     const r = await db.query<{ t: string | null }>(`select to_regclass('public.countries')::text as t`);
     if (!r.rows[0].t) {
       await db.exec(stub);
@@ -29,6 +30,7 @@ worker({
       await db.exec(congo);
       await db.exec(bzv);
       await db.exec(nav);
+      await db.exec(bzv2);
       await db.exec(demo);
     }
     return db;
