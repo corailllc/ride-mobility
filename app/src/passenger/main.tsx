@@ -175,12 +175,52 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
     const ref: [number, number] = me ?? [city.lat, city.lng];
     return [...choice].sort((a, b) => km(ref, [a.lat, a.lng]) - km(ref, [b.lat, b.lng]))[0];
   }, [choice.length, me]);
-  const [from, setFrom] = useState<any>(me && mode !== 'navette' ? 'me' : null);
-  const [to, setTo] = useState<any>(init.to ?? null);
+  const isTaxi = mode === 'taxi';
+  // Taxi (comme Lyft) : rien n'est prérempli, le client choisit départ ET arrivée
+  const [from, setFrom] = useState<any>(isTaxi ? null : me && mode !== 'navette' ? 'me' : null);
+  const [to, setTo] = useState<any>(isTaxi ? null : init.to ?? null);
+  const [field, setField] = useState<'from' | 'to' | null>(isTaxi ? 'from' : null);
+  const [multi, setMulti] = useState(false);
+  const [picking, setPicking] = useState<[number, number] | null>(null);
+  const [geo, setGeo] = useState<any[]>([]);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
+  const base = isTaxi ? from : (from ?? near);
   const origin: Place | null = from === 'me' && me ? { label: 'Ma position', lat: me[0], lng: me[1] }
-    : (from ?? near) ? { label: (from ?? near).name, lat: (from ?? near).lat, lng: (from ?? near).lng, stopId: (from ?? near).id } : null;
+    : base && base !== 'me' ? { label: base.name, lat: base.lat, lng: base.lng, stopId: base.id } : null;
+  // Recherche d'adresses OpenStreetMap (Nominatim), limitée à la ville
+  useEffect(() => {
+    if (!isTaxi || !field || q.trim().length < 3) { setGeo([]); return; }
+    const t = setTimeout(async () => {
+      try {
+        const d = 0.3;
+        const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=fr&countrycodes=cg&bounded=1'
+          + `&viewbox=${city.lng - d},${city.lat + d},${city.lng + d},${city.lat - d}&q=${encodeURIComponent(q.trim())}`;
+        const js = await (await fetch(u)).json();
+        setGeo((js ?? []).map((x: any) => { const parts = String(x.display_name).split(',').map((y: string) => y.trim());
+          return { key: 'g' + x.place_id, name: x.name || parts[0], sub: parts.slice(1, 3).join(', '), lat: +x.lat, lng: +x.lon }; }));
+      } catch { setGeo([]); }
+    }, 450);
+    return () => clearTimeout(t);
+  }, [q, field, isTaxi]);
+  const labelOf = (v: any) => v === 'me' ? 'Ma position' : v?.name ?? '';
+  const choose = (v: any) => {
+    if (field === 'from') { setFrom(v); setField(to ? null : 'to'); } else { setTo(v); setField(from ? null : 'from'); }
+    setQ(''); setGeo([]); setPicking(null);
+  };
+  const confirmPin = async () => {
+    if (!picking) return;
+    const [lat, lng] = picking;
+    const v: any = { name: 'Point sur la carte', lat, lng };
+    choose(v);
+    try {
+      const r = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=fr&lat=${lat}&lon=${lng}`)).json();
+      const a = r?.address ?? {};
+      const nm = r?.name || [a.road, a.suburb || a.neighbourhood || a.quarter].filter(Boolean).join(', ');
+      if (nm) { const nv = { ...v, name: nm }; if (field === 'from') setFrom(nv); else setTo(nv); }
+    } catch { /* libellé générique conservé */ }
+  };
+  const swap = () => { const f = from; setFrom(to); setTo(f); };
   const dest: Place | null = to ? { label: to.name, lat: to.lat, lng: to.lng, stopId: to.id } : null;
   const pol = (m: string) => fp.find((f) => f.mode === m && !f.company_id) ?? fp.find((f) => f.mode === m);
   const fares: Fares = {
@@ -190,10 +230,11 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
       return Math.round(Math.max(Number(t.min_amount ?? 0), Number(t.base_amount) + Number(t.per_km) * k + Number(t.per_minute) * m) / 50) * 50; },
   };
   const journeys = useMemo(() => {
-    if (!origin || !dest || !lines.length) return null;
-    if (mode === 'taxi') return plan(origin, dest, { stops: [], lineStops: [], lines: [], transfers: [] }, fares, { allowTaxi: true }).filter((j) => j.id === 'taxi');
+    if (!origin || !dest || (!lines.length && !(isTaxi && !multi))) return null;
+    if (km([origin.lat, origin.lng], [dest.lat, dest.lng]) < 0.15) return [];
+    if (isTaxi && !multi) return plan(origin, dest, { stops: [], lineStops: [], lines: [], transfers: [] }, fares, { allowTaxi: true }).filter((j) => j.id === 'taxi');
     return plan(origin, dest, { stops, lineStops: lineStops as any, lines: netLines as any, transfers: transfers as any }, fares, { modes, allowTaxi: mode !== 'navette' });
-  }, [origin?.lat, origin?.lng, dest?.lat, dest?.lng, lines.length, lineStops.length, transfers.length, fp.length, mode]);
+  }, [origin?.lat, origin?.lng, dest?.lat, dest?.lng, lines.length, lineStops.length, transfers.length, fp.length, mode, multi]);
   useEffect(() => setSel(0), [journeys]);
   const j = journeys?.[sel];
   const list = choice.filter((s) => s.name.toLowerCase().includes(q.toLowerCase()) && s.id !== origin?.stopId);
@@ -203,7 +244,7 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
     : { id: 'leg' + i, color: LEG_COLOR[l.kind], dash: l.kind === 'walk' ? '4 8' : '10 6', weight: 4, label: l.kind === 'walk' ? 'À pied' : 'Taxi',
         points: [[l.from.lat, l.from.lng], [l.to.lat, l.to.lng]] as [number, number][], road: l.kind === 'taxi' }) : [];
   const mapPoints = j ? [
-    { id: 'o', lat: origin!.lat, lng: origin!.lng, kind: 'me' as const, label: origin!.label },
+    { id: 'o', lat: origin!.lat, lng: origin!.lng, kind: (from === 'me' ? 'me' : 'pin') as any, label: origin!.label, color: '#11161a' },
     ...j.legs.flatMap((l, i) => l.kind === 'ride' ? l.stops.map((s, k) => ({ id: `s${i}-${k}`, lat: s.lat, lng: s.lng, label: s.label,
       kind: (k === 0 || k === l.stops.length - 1 ? 'hub' : 'stop') as any, color: l.line.color })) : []),
     { id: 'd', lat: dest!.lat, lng: dest!.lng, kind: 'pin' as const, label: dest!.label, color: '#d43d3d' }] : [];
@@ -215,25 +256,7 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
   const title = mode === 'navette' ? 'Navette fluviale' : mode === 'bus' ? 'Itinéraire en bus' : mode === 'taxi' ? 'Commander un taxi' : 'Trouver un trajet';
   const hm = (m: number) => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
   const at = (m: number) => new Date(Date.now() + m * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  return (
-    <div className="sheet" role="dialog" aria-label="Itinéraire">
-      <header className="sheet-head"><button className="round" onClick={onClose} aria-label="Retour">←</button><h2>{title}</h2></header>
-      <div className="fld"><small>Départ</small>
-        <select value={from === 'me' ? 'me' : (from ?? near)?.id ?? ''} onChange={(e) => setFrom(e.target.value === 'me' ? 'me' : choice.find((s) => s.id === e.target.value))}>
-          {me && mode !== 'navette' && <option value="me">📍 Ma position</option>}
-          {choice.map((s) => <option key={s.id} value={s.id}>{s.id === near?.id ? `${s.name} (le plus proche)` : s.name}</option>)}
-        </select></div>
-      {!to ? (
-        <>
-          <div className="fld"><small>{mode === 'navette' ? 'Gare d’arrivée' : 'Destination'}</small><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={mode === 'navette' ? 'Gare, embarcadère…' : 'Arrêt, quartier, hôpital, gare…'} /></div>
-          {mode === 'navette' && <p className="muted"><small>{choice.length} gares desservies par la navette fluviale.</small></p>}
-          <div className="results">{list.map((s) => (
-            <button key={s.id} className="res" onClick={() => setTo(s)}><b>{s.name}</b><small>{s.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></button>))}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="fld"><small>Destination</small><div className="row between"><b>{to.name}</b><button className="link" onClick={() => setTo(null)}>Changer</button></div></div>
+  const resultsView = (<>
           {j && <div className="trip-map"><MapView center={[dest!.lat, dest!.lng]} lines={mapLines} points={mapPoints} fit fitKey={journeys!.length + ':' + sel + ':' + j.id} height={260} /></div>}
           <h3 className="pax-h3">Itinéraires proposés</h3>
           {journeys === null && <p className="muted">Calcul des itinéraires…</p>}
@@ -256,7 +279,7 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
                     {l.kind === 'ride' ? <><b>{MODE_LABEL[l.mode]} {l.line.code}</b> direction {l.direction}<br />
                         <small>Montée à <b>{l.from.label}</b> · attente ~{l.wait} min · {l.stops.length - 1} arrêt{l.stops.length > 2 ? 's' : ''} · descente à <b>{l.to.label}</b>{l.price ? ` · ${money(l.price)}` : ' · inclus (correspondance)'}</small></>
                       : l.kind === 'taxi' ? <><b>Taxi</b> {l.from.label} → {l.to.label}<br /><small>{l.minutes} min · {l.km.toFixed(1)} km · {money(l.price)}</small>
-                          <button className="btn sm" onClick={(e) => { e.stopPropagation(); bookTaxi(l.from, l.to); }}>Commander ce taxi</button></>
+                          {x.id !== 'taxi' && <button className="btn sm" onClick={(e) => { e.stopPropagation(); bookTaxi(l.from, l.to); }}>Commander ce taxi</button>}</>
                       : <><b>À pied</b> jusqu’à {l.to.label}<br /><small>{l.minutes} min · {(l.km * 1000).toFixed(0)} m</small></>}
                   </li>))}</ol>}
                 {i === sel && (x.id === 'taxi'
@@ -264,8 +287,68 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
                   : x.legs.some((l) => l.kind === 'ride') && <button className="cta" onClick={() => { onClose(); onTab('pass'); }}>Voyager avec mon Go Pass</button>)}
               </div>))}
           </div>
+  </>);
+  return (
+    <div className="sheet" role="dialog" aria-label="Itinéraire">
+      <header className="sheet-head"><button className="round" onClick={onClose} aria-label="Retour">←</button><h2>{title}</h2></header>
+      {isTaxi ? (<>
+        <div className="route-box">
+          <button className={'rb-row' + (field === 'from' ? ' on' : '')} onClick={() => { setField('from'); setQ(''); setPicking(null); }}>
+            <i className="rb-dot o" /><span className={from ? '' : 'ph'}>{from ? labelOf(from) : 'Lieu de prise en charge'}</span></button>
+          <button className={'rb-row' + (field === 'to' ? ' on' : '')} onClick={() => { setField('to'); setQ(''); setPicking(null); }}>
+            <i className="rb-dot d" /><span className={to ? '' : 'ph'}>{to ? labelOf(to) : 'Où allez-vous ?'}</span></button>
+          {from && to && <button className="rb-swap" onClick={swap} aria-label="Inverser départ et arrivée">⇅</button>}
+        </div>
+        {field && !picking && <>
+          <div className="fld"><small>{field === 'from' ? 'Prise en charge' : 'Destination'}</small>
+            <input key={field} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Adresse, quartier, arrêt, hôpital…" /></div>
+          <div className="results">
+            {me && !q && (field === 'from' ? to !== 'me' : from !== 'me') && <button className="res" onClick={() => choose('me')}><b>📍 Ma position</b><small>Position GPS actuelle</small></button>}
+            {!q && <button className="res" onClick={() => setPicking(me ?? [city.lat, city.lng])}><b>🗺 Choisir sur la carte</b><small>Touchez la carte pour placer le point</small></button>}
+            {stops.filter((x) => x.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, q ? 12 : 6).map((x) => (
+              <button key={x.id} className="res" onClick={() => choose(x)}><b>{x.name}</b><small>{x.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></button>))}
+            {geo.length > 0 && <small className="muted res-h">Adresses · OpenStreetMap</small>}
+            {geo.map((g) => <button key={g.key} className="res" onClick={() => choose(g)}><b>{g.name}</b><small>{g.sub}</small></button>)}
+            {q && <button className="res" onClick={() => setPicking(me ?? [city.lat, city.lng])}><b>🗺 Choisir sur la carte</b><small>Adresse introuvable ? Placez le point vous-même</small></button>}
+          </div>
+        </>}
+        {picking && <>
+          <p className="muted"><small>Touchez la carte pour placer le point de {field === 'from' ? 'prise en charge' : 'destination'}.</small></p>
+          <div className="trip-map"><MapView center={picking} zoom={15} onPick={(la, ln) => setPicking([la, ln])} height={300}
+            points={[...(me ? [{ id: 'me', lat: me[0], lng: me[1], kind: 'me' as const, label: 'Vous' }] : []),
+              { id: 'pin', lat: picking[0], lng: picking[1], kind: 'pin' as const, label: 'Point choisi', color: field === 'from' ? '#11161a' : '#d43d3d' }]} /></div>
+          <div className="pick-actions"><button className="btn ghost" onClick={() => setPicking(null)}>Annuler</button>
+            <button className="cta" onClick={confirmPin}>Confirmer ce point</button></div>
+        </>}
+        {!field && from && to && <>
+          <div className="seg" role="tablist">
+            <button className={!multi ? 'on' : ''} onClick={() => setMulti(false)}>🚕 Taxi direct</button>
+            <button className={multi ? 'on' : ''} onClick={() => setMulti(true)}>🔀 Multimodal</button>
+          </div>
+          {multi && <p className="muted"><small>Combinez taxi, bus et navette : par exemple un taxi jusqu’au bon arrêt, puis le réseau. Le billet bus reste valable {fares.window} min.</small></p>}
+          {resultsView}
+        </>}
+      </>) : (<>
+      <div className="fld"><small>Départ</small>
+        <select value={from === 'me' ? 'me' : (from ?? near)?.id ?? ''} onChange={(e) => setFrom(e.target.value === 'me' ? 'me' : choice.find((s) => s.id === e.target.value))}>
+          {me && mode !== 'navette' && <option value="me">📍 Ma position</option>}
+          {choice.map((s) => <option key={s.id} value={s.id}>{s.id === near?.id ? `${s.name} (le plus proche)` : s.name}</option>)}
+        </select></div>
+      {!to ? (
+        <>
+          <div className="fld"><small>{mode === 'navette' ? 'Gare d’arrivée' : 'Destination'}</small><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={mode === 'navette' ? 'Gare, embarcadère…' : 'Arrêt, quartier, hôpital, gare…'} /></div>
+          {mode === 'navette' && <p className="muted"><small>{choice.length} gares desservies par la navette fluviale.</small></p>}
+          <div className="results">{list.map((s) => (
+            <button key={s.id} className="res" onClick={() => setTo(s)}><b>{s.name}</b><small>{s.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></button>))}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="fld"><small>Destination</small><div className="row between"><b>{to.name}</b><button className="link" onClick={() => setTo(null)}>Changer</button></div></div>
+          {resultsView}
         </>
       )}
+      </>)}
     </div>
   );
 }
