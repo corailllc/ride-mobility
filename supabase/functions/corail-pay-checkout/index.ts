@@ -13,6 +13,11 @@ import { cors, json } from './cors.ts';
 const API = (Deno.env.get('CORAIL_PAY_API_URL') ?? 'https://merchant.corail-pay.com/api/v1').replace(/\/$/, '');
 const ZERO_DECIMAL = new Set(['XAF', 'XOF']); // francs CFA : pas de centimes
 
+// Le bac à sable Corail Pay renvoie des liens app.test.corail-pay.com, domaine qui n'existe pas (DNS) :
+// on sert la même page de paiement depuis le domaine public (CORAIL_PAY_CHECKOUT_HOST pour changer).
+const CHECKOUT_HOST = (Deno.env.get('CORAIL_PAY_CHECKOUT_HOST') ?? 'https://app.corail-pay.com').replace(/\/$/, '');
+const fixUrl = (u?: string) => (u ? u.replace(/^https?:\/\/app\.test\.corail-pay\.com/, CHECKOUT_HOST) : u);
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const auth = req.headers.get('Authorization') ?? '';
@@ -53,7 +58,7 @@ Deno.serve(async (req) => {
   const body = await r.json().catch(() => ({}));
   if (!r.ok) return json({ error: body?.error?.message ?? body?.message ?? 'Corail Pay indisponible', status: r.status }, 502);
   const s = body.data ?? body;
-  const url = s.url ?? s.checkoutUrl ?? s.checkout_url ?? s.paymentUrl;
+  const url = fixUrl(s.url ?? s.checkoutUrl ?? s.checkout_url ?? s.paymentUrl);
   const id = s.id ?? s.sessionId ?? s.session_id;
   await admin.from('payments').update({ provider_ref: id, checkout_url: url }).eq('id', pay.id);
   return json({ checkout_url: url, session_id: id });
