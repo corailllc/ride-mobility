@@ -114,3 +114,17 @@ body { background: #1a1d1b; }
 .city-pick select { flex: 1; background: transparent; border: 0; color: #f1f4f1; font: 600 16px Inter, sans-serif; appearance: none; -webkit-appearance: none; cursor: pointer; }
 .city-pick select option { color: #17211b; }
 .city-pick::after { content: '▾'; color: #9fb0a5; }
+
+/* Mobile : toute la largeur de l'écran (y compris navigateurs en « mode ordinateur ») */
+html, body { background: #2b2f2c; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (pointer: coarse), (max-width: 760px) {
+  .pax, .sheet { max-width: none; }
+  .tabbar { width: 100%; }
+}
+/* Grand écran tactile ou navigateur en mode ordinateur sur téléphone : textes plus grands */
+@media (pointer: coarse) and (min-width: 700px) {
+  .pax { font-size: 125%; }
+  .tabbar button { font-size: 15px; min-height: 64px; }
+  .tabbar button span { font-size: 26px; }
+}
+.pax-map, .pax-map .leaflet-container { height: clamp(230px, 38vh, 560px) !important; }

@@ -87,7 +87,8 @@ function Login({ roles, appName, theme, startMode, onDone }: { roles: string[]; 
       const m = String(x.message ?? x);
       setErr(/Invalid login credentials/i.test(m) ? 'E-mail ou mot de passe incorrect.'
         : /Email not confirmed/i.test(m) ? 'Adresse pas encore confirmée : ouvrez le lien reçu par e-mail.'
-        : /rate limit|too many/i.test(m) ? 'Trop de tentatives : réessayez dans quelques minutes.'
+        : /rate limit|too many|security purposes|after \d+ seconds/i.test(m) ? 'Demande déjà envoyée : patientez une minute avant de réessayer. Si vous venez de créer votre compte, vérifiez votre boîte mail (et les indésirables).'
+        : /User already registered/i.test(m) ? 'Un compte existe déjà avec cette adresse : connectez-vous ou utilisez « Mot de passe oublié ».'
         : /Password should be/i.test(m) ? 'Mot de passe trop faible : au moins 8 caractères.' : m);
     } finally { setBusy(false); }
   };
