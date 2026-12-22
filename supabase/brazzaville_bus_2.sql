@@ -3,7 +3,7 @@ insert into stops (city_id, code, name, lat, lng, modes, is_hub, has_kiosk, kind
  ('00000000-0000-0000-0000-00000000b002', 'HTA', 'Hôpital de Talangaï', -4.21, 15.298, '{bus,taxi}', true, false, 'poi'),
  ('00000000-0000-0000-0000-00000000b002', 'EBI', 'Rond-point Ebina · mairie de Talangaï', -4.2225, 15.289, '{bus,taxi}', true, false, 'poi'),
  ('00000000-0000-0000-0000-00000000b002', 'CHA', 'Chacona', -4.24, 15.293, '{bus,taxi}', false, false, 'poi'),
- ('00000000-0000-0000-0000-00000000b002', 'SLO', 'Dépôt Slogan', -4.256, 15.288, '{bus,taxi}', false, false, 'poi'),
+ ('00000000-0000-0000-0000-00000000b002', 'SLO', 'Dépôt Sclog', -4.256, 15.288, '{bus,taxi}', false, false, 'poi'),
  ('00000000-0000-0000-0000-00000000b002', 'CCF', 'Gare centrale · CCF', -4.2745, 15.2735, '{bus,taxi}', true, false, 'poi'),
  ('00000000-0000-0000-0000-00000000b002', 'CMG', 'Commune de Moungali', -4.262, 15.263, '{bus,taxi}', false, false, 'poi'),
  ('00000000-0000-0000-0000-00000000b002', 'MMG', 'Marché de Moungali', -4.2585, 15.2765, '{bus,taxi}', false, false, 'poi'),
@@ -23,7 +23,7 @@ insert into stops (city_id, code, name, lat, lng, modes, is_hub, has_kiosk, kind
  ('00000000-0000-0000-0000-00000000b002', 'UKI', 'Université de Kintélé', -4.152, 15.347, '{bus,taxi}', false, false, 'poi')
 on conflict (city_id, code) do update set name = excluded.name, lat = excluded.lat, lng = excluded.lng, is_hub = excluded.is_hub;
 insert into line_templates (id, city_id, code, name, mode, color, headway_peak_min, headway_offpeak_min, first_departure, last_departure, fleet_needed, source) values
- ('00000000-0000-0000-0000-0000000c0230', '00000000-0000-0000-0000-00000000b002', '22', 'Hôpital de Talangaï – Gare centrale · CCF (par Ebina, Chacona, Slogan)', 'bus', '#b3462e', 10, 20, '05:00', '22:00', 10, 'Réseau Brazzaville · 10,6 km · ≈42 min · positions à confirmer')
+ ('00000000-0000-0000-0000-0000000c0230', '00000000-0000-0000-0000-00000000b002', '22', 'Hôpital de Talangaï – Gare centrale · CCF (par Ebina, Chacona, Sclog)', 'bus', '#b3462e', 10, 20, '05:00', '22:00', 10, 'Réseau Brazzaville · 10,6 km · ≈42 min · positions à confirmer')
 on conflict (city_id, code) do update set name = excluded.name, color = excluded.color, headway_peak_min = excluded.headway_peak_min, headway_offpeak_min = excluded.headway_offpeak_min, fleet_needed = excluded.fleet_needed, source = excluded.source;
 delete from line_template_stops where template_id = (select id from line_templates where city_id = '00000000-0000-0000-0000-00000000b002' and code = '22');
 insert into line_template_stops (template_id, seq, stop_id, km, minutes)
