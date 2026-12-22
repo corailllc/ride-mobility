@@ -164,3 +164,7 @@ tr.click:hover td { background: #f6faf6; }
 .page .seg { display: inline-flex; gap: 4px; background: #eef2ee; border-radius: 10px; padding: 4px; }
 .page .seg button { border: 0; background: none; color: #4d5a52; padding: 7px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
 .page .seg button.on { background: #3f9446; color: #fff; }
+
+.login .pw-row { display: flex; gap: 8px; align-items: center; }
+.login .pw-row input { flex: 1; }
+.login .notice { background: #e6f3e6; color: #24592a; border-radius: 8px; padding: 10px 12px; font-size: 14px; margin: 0; }

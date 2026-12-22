@@ -80,9 +80,11 @@ export async function createDemoApi(): Promise<Api> {
       if (!r.length) throw new Error('Compte inconnu (mode démo : choisissez un compte ci-dessous)');
       setUid(r[0].id);
     },
-    async signUp(email, _pw, full_name) {
+    async signUp(email, _pw, full_name, phone) {
+      const ex = await service(`select 1 from auth.users where lower(email) = lower($1)`, [email]);
+      if (ex.length) throw new Error('Un compte existe déjà avec cette adresse.');
       const r = await service(`insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id`,
-        [email, { full_name }]);
+        [email, { full_name, phone }]);
       setUid(r[0].id); changed();
     },
     async signOut() { setUid(null); },
@@ -97,6 +99,8 @@ export async function createDemoApi(): Promise<Api> {
       return rows.map((r) => ({ ...r, label: label[r.role] + (r.modes ? ' · ' + r.modes : '') })) as DemoUser[];
     },
     async signInAs(id) { setUid(id); },
+    async resetPassword() { /* démo : pas d'e-mail envoyé */ },
+    async updatePassword() { /* démo */ },
     async resetDemo() {
       sessionStorage.removeItem(KEY);
       await db.close?.();

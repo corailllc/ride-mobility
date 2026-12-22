@@ -20,6 +20,9 @@ export function AppRoot({ children, roles, appName, theme = 'light' }: {
   const [tick, setTick] = useState(0);
   useEffect(() => { getApi().then(setApi).catch((e) => setErr(String(e?.message ?? e))); }, []);
   useEffect(() => api?.onAuth(setUid), [api]);
+  // Retour par le lien « mot de passe oublié » : on affiche le formulaire de nouveau mot de passe
+  const [recovering, setRecovering] = useState(false);
+  useEffect(() => api?.onRecovery?.(() => setRecovering(true)), [api]);
   useEffect(() => {
     if (!api || !uid) { setProfile(null); return; }
     api.select('v_profiles', { eq: { id: uid } }).then((r) => setProfile(r[0] ?? null));
@@ -32,7 +35,8 @@ export function AppRoot({ children, roles, appName, theme = 'light' }: {
   return (
     <C.Provider value={ctx}>
       <ToastHost>
-        {!uid || !profile ? <Login roles={roles} appName={appName} theme={theme} />
+        {recovering ? <Login roles={roles} appName={appName} theme={theme} startMode="reset" onDone={() => setRecovering(false)} />
+          : !uid || !profile ? <Login roles={roles} appName={appName} theme={theme} />
           : !allowed ? <Denied appName={appName} roles={roles} />
           : children}
       </ToastHost>
@@ -40,41 +44,86 @@ export function AppRoot({ children, roles, appName, theme = 'light' }: {
   );
 }
 
-function Login({ roles, appName, theme }: { roles: string[]; appName: string; theme: string }) {
+function Login({ roles, appName, theme, startMode, onDone }: { roles: string[]; appName: string; theme: string; startMode?: 'reset'; onDone?: () => void }) {
   const { api } = useApp();
   const [users, setUsers] = useState<DemoUser[]>([]);
+  type Mode = 'signin' | 'signup' | 'forgot' | 'reset';
+  const [mode, setMode] = useState<Mode>(startMode ?? 'signin');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
   const [name, setName] = useState('');
-  const [signup, setSignup] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [show, setShow] = useState(false);
   const [err, setErr] = useState('');
+  const [info, setInfo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const canSignup = roles.includes('passenger');
   useEffect(() => { api.demoUsers?.().then((u) => setUsers(u.filter((x) => roles.includes(x.role)))); }, [api]);
+  useEffect(() => api.onRecovery?.(() => { setMode('reset'); setInfo(''); setErr(''); }), [api]);
+  const switchTo = (m: Mode) => { setMode(m); setErr(''); setInfo(''); setPw(''); setPw2(''); };
   const go = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr('');
-    try { signup ? await api.signUp(email, pw, name) : await api.signIn(email, pw); }
-    catch (x: any) { setErr(x.message); }
+    e.preventDefault(); setErr(''); setInfo('');
+    if ((mode === 'signup' || mode === 'reset') && api.mode === 'supabase') {
+      if (pw.length < 8) return setErr('Le mot de passe doit faire au moins 8 caractères.');
+      if (pw !== pw2) return setErr('Les deux mots de passe ne sont pas identiques.');
+    }
+    setBusy(true);
+    try {
+      if (mode === 'signin') await api.signIn(email.trim(), pw);
+      else if (mode === 'signup') {
+        const r = await api.signUp(email.trim(), pw, name.trim(), phone.trim() || undefined);
+        if (r && r.needsConfirm) { switchTo('signin'); setInfo(`Compte créé. Un e-mail de confirmation a été envoyé à ${email.trim()} : cliquez sur le lien, puis connectez-vous.`); }
+      } else if (mode === 'forgot') {
+        await api.resetPassword!(email.trim());
+        setInfo(api.mode === 'demo' ? 'En démo, aucun e-mail n’est envoyé : choisissez un compte ci-dessous.'
+          : `Si un compte existe pour ${email.trim()}, un lien de réinitialisation vient d’être envoyé. Ouvrez-le sur cet appareil.`);
+      } else {
+        await api.updatePassword!(pw);
+        setInfo('Mot de passe modifié. Vous êtes connecté.'); setMode('signin');
+        history.replaceState(null, '', location.pathname + location.search); setTimeout(() => onDone?.(), 1200);
+      }
+    } catch (x: any) {
+      const m = String(x.message ?? x);
+      setErr(/Invalid login credentials/i.test(m) ? 'E-mail ou mot de passe incorrect.'
+        : /Email not confirmed/i.test(m) ? 'Adresse pas encore confirmée : ouvrez le lien reçu par e-mail.'
+        : /rate limit|too many/i.test(m) ? 'Trop de tentatives : réessayez dans quelques minutes.'
+        : /Password should be/i.test(m) ? 'Mot de passe trop faible : au moins 8 caractères.' : m);
+    } finally { setBusy(false); }
   };
+  const title = { signin: 'Connexion', signup: 'Créer un compte voyageur', forgot: 'Mot de passe oublié', reset: 'Nouveau mot de passe' }[mode];
   return (
     <div className={'login ' + theme}>
       <div className="login-card">
         <img src={new URL('./assets/ride-logo.jpg', import.meta.url).href} alt="RIDE" className="login-logo" />
         <h1>{appName}</h1>
+        <p className="muted" style={{ margin: '-4px 0 6px' }}>{title}</p>
         <form onSubmit={go} className="stack">
-          {signup && <input placeholder="Nom complet" value={name} onChange={(e) => setName(e.target.value)} required />}
-          <input type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <input type="password" placeholder="Mot de passe" value={pw} onChange={(e) => setPw(e.target.value)}
-                 required={api.mode === 'supabase'} />
+          {mode === 'signup' && <>
+            <input placeholder="Nom complet" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <input type="tel" placeholder="Téléphone (facultatif)" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </>}
+          {mode !== 'reset' && <input type="email" placeholder="E-mail" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />}
+          {mode !== 'forgot' && <div className="pw-row">
+            <input type={show ? 'text' : 'password'} placeholder={mode === 'reset' ? 'Nouveau mot de passe' : 'Mot de passe'}
+                   autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                   value={pw} onChange={(e) => setPw(e.target.value)} required={api.mode === 'supabase'} />
+            <button type="button" className="link" onClick={() => setShow(!show)} aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>{show ? 'Masquer' : 'Afficher'}</button>
+          </div>}
+          {(mode === 'signup' || mode === 'reset') && api.mode === 'supabase' &&
+            <input type={show ? 'text' : 'password'} placeholder="Confirmer le mot de passe" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required />}
+          {(mode === 'signup' || mode === 'reset') && api.mode === 'supabase' && <small className="muted">Au moins 8 caractères.</small>}
           {err && <p className="error">{err}</p>}
-          <button className="btn primary">{signup ? 'Créer mon compte' : 'Se connecter'}</button>
-          {roles.includes('passenger') && (
-            <button type="button" className="link" onClick={() => setSignup(!signup)}>
-              {signup ? 'J’ai déjà un compte' : 'Créer un compte voyageur'}
-            </button>
-          )}
+          {info && <p className="notice">{info}</p>}
+          <button className="btn primary" disabled={busy}>{busy ? 'Patientez…' :
+            { signin: 'Se connecter', signup: 'Créer mon compte', forgot: 'Envoyer le lien', reset: 'Enregistrer le mot de passe' }[mode]}</button>
+          {mode === 'signin' && <button type="button" className="link" onClick={() => switchTo('forgot')}>Mot de passe oublié ?</button>}
+          {mode === 'signin' && canSignup && <button type="button" className="link" onClick={() => switchTo('signup')}>Pas encore de compte ? Créer un compte voyageur</button>}
+          {(mode === 'signup' || mode === 'forgot') && <button type="button" className="link" onClick={() => switchTo('signin')}>← Retour à la connexion</button>}
         </form>
         {api.mode === 'demo' && (
           <div className="demo-box">
-            <p><b>Mode démo</b> · base de données dans votre navigateur, partagée entre les 4 apps.</p>
+            <p><b>Mode démo</b> · base de données dans votre navigateur, partagée entre les apps.</p>
             {users.map((u) => (
               <button key={u.id} className="demo-user" onClick={() => api.signInAs!(u.id)}>
                 <b>{u.full_name}</b><span>{u.label}</span>

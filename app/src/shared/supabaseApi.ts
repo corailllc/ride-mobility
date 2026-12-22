@@ -6,7 +6,13 @@ export function createSupabaseApi(url: string, key: string): Api {
   let uid: string | null = null;
   const listeners = new Set<(u: string | null) => void>();
   sb.auth.getSession().then(({ data }) => { uid = data.session?.user.id ?? null; listeners.forEach((l) => l(uid)); });
-  sb.auth.onAuthStateChange((_e, s) => { uid = s?.user.id ?? null; listeners.forEach((l) => l(uid)); });
+  const recovery = new Set<() => void>();
+  let recovering = /type=recovery/.test(location.hash);
+  sb.auth.onAuthStateChange((e, s) => {
+    uid = s?.user.id ?? null; listeners.forEach((l) => l(uid));
+    if (e === 'PASSWORD_RECOVERY') { recovering = true; recovery.forEach((r) => r()); }
+  });
+  const here = () => location.origin + location.pathname;
 
   const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message); };
   const applyEq = (q: any, eq?: Eq) => {
@@ -19,9 +25,16 @@ export function createSupabaseApi(url: string, key: string): Api {
     userId: () => uid,
     onAuth(cb) { listeners.add(cb); cb(uid); return () => listeners.delete(cb); },
     async signIn(email, password) { fail((await sb.auth.signInWithPassword({ email, password })).error); },
-    async signUp(email, password, full_name) {
-      fail((await sb.auth.signUp({ email, password, options: { data: { full_name } } })).error);
+    async signUp(email, password, full_name, phone) {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name, phone }, emailRedirectTo: here() } });
+      fail(error);
+      // Supabase renvoie un utilisateur sans identité si l'adresse existe déjà
+      if (data.user && (data.user.identities ?? []).length === 0) throw new Error('Un compte existe déjà avec cette adresse : connectez-vous ou réinitialisez le mot de passe.');
+      return { needsConfirm: !data.session };
     },
+    async resetPassword(email) { fail((await sb.auth.resetPasswordForEmail(email, { redirectTo: here() })).error); },
+    async updatePassword(password) { fail((await sb.auth.updateUser({ password })).error); recovering = false; },
+    onRecovery(cb) { recovery.add(cb); if (recovering) cb(); return () => recovery.delete(cb); },
     async signOut() { await sb.auth.signOut(); },
 
     async select(table, o: SelectOpts = {}) {

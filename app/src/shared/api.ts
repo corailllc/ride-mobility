@@ -21,7 +21,14 @@ export interface Api {
   userId(): string | null;
   onAuth(cb: (uid: string | null) => void): () => void;
   signIn(email: string, password: string): Promise<void>;
-  signUp(email: string, password: string, fullName: string): Promise<void>;
+  /** Crée un compte ; renvoie needsConfirm si un e-mail de confirmation a été envoyé */
+  signUp(email: string, password: string, fullName: string, phone?: string): Promise<{ needsConfirm: boolean } | void>;
+  /** Envoie un lien de réinitialisation du mot de passe */
+  resetPassword?(email: string): Promise<void>;
+  /** Définit un nouveau mot de passe (après le lien de réinitialisation) */
+  updatePassword?(password: string): Promise<void>;
+  /** Appelé quand l'utilisateur revient par un lien de réinitialisation */
+  onRecovery?(cb: () => void): () => void;
   signOut(): Promise<void>;
   demoUsers?(): Promise<DemoUser[]>;
   signInAs?(id: string): Promise<void>;
