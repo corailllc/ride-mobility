@@ -163,8 +163,8 @@ export function NetworkMap({ city, height = 360, live = [] as any[] }: { city: a
     <>
       <MapView center={[city.lat, city.lng]} zoom={13} height={height} fit
         fitTo={stops.filter((s: any) => Math.abs(s.lat - city.lat) < 0.13 && Math.abs(s.lng - city.lng) < 0.13).map((s: any) => [s.lat, s.lng] as [number, number])}
-        lines={src.map((l: any) => ({ id: l.id, color: l.color, label: (l.mode === 'navette' ? 'Navette ' : 'Ligne ') + l.code,
-          road: l.mode !== 'navette', dash: l.mode === 'navette' ? '8 6' : undefined,
+        lines={src.map((l: any) => ({ id: l.id, color: l.color, label: (l.mode === 'navette' ? 'Navette ' : l.mode === 'metro' ? 'Métro ' : 'Ligne ') + l.code,
+          road: l.mode !== 'navette' && l.mode !== 'metro', weight: l.mode === 'metro' ? 6 : undefined, dash: l.mode === 'navette' ? '8 6' : undefined,
           points: pts.filter((s: any) => s[key] === l.id).map((s: any) => [s.lat, s.lng] as [number, number]) }))}
         points={[...stops.map((s: any) => ({ id: s.id, lat: s.lat, lng: s.lng, label: s.name, kind: (s.is_hub ? 'hub' : 'stop') as any })), ...live]} />
       {useTpl && tpl.length > 0 && <p className="muted" style={{ margin: '8px 0 0' }}>Tracés de référence prêts : ils deviennent les lignes de la compagnie dès qu’elle est rattachée à {city.name}.</p>}

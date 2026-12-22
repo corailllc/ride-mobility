@@ -1,15 +1,15 @@
-export const MODES = ['bus', 'taxi', 'navette', 'train', 'tram', 'autocar', 'scooter'] as const;
+export const MODES = ['bus', 'taxi', 'navette', 'metro', 'train', 'tram', 'autocar', 'scooter'] as const;
 export type Mode = (typeof MODES)[number];
 
 export const MODE_LABEL: Record<string, string> = {
-  bus: 'Bus', taxi: 'Taxi', navette: 'Navette fluviale', train: 'Train', tram: 'Tram', autocar: 'Autocar', scooter: 'Moto-taxi',
+  bus: 'Bus', taxi: 'Taxi', navette: 'Navette fluviale', metro: 'Métro', train: 'Train', tram: 'Tram', autocar: 'Autocar', scooter: 'Moto-taxi',
 };
 export const MODE_COLOR: Record<string, string> = {
-  bus: '#3f9446', taxi: '#2f7fc1', navette: '#d4a017', train: '#274a72', tram: '#5b6fd6', autocar: '#c2571a', scooter: '#8a5cc7',
+  bus: '#3f9446', taxi: '#2f7fc1', navette: '#d4a017', metro: '#c8102e', train: '#274a72', tram: '#5b6fd6', autocar: '#c2571a', scooter: '#8a5cc7',
 };
 // Nom du métier dans l'app chauffeur
 export const DRIVER_JOB: Record<string, string> = {
-  bus: 'Conducteur de bus', taxi: 'Chauffeur de taxi', navette: 'Pilote de navette',
+  bus: 'Conducteur de bus', taxi: 'Chauffeur de taxi', navette: 'Pilote de navette', metro: 'Conducteur de métro',
   train: 'Conducteur de train', tram: 'Conducteur de tram', autocar: 'Conducteur d’autocar', scooter: 'Conducteur de moto-taxi',
 };
 

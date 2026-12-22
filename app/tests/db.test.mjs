@@ -230,11 +230,13 @@ await db.exec(fs.readFileSync(R + 'brazzaville_bus.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'brazzaville_navette.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'brazzaville_bus_2.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'brazzaville_reseau_3.sql', 'utf8'));
-{ const r = await q(`select string_agg(s.code, '>' order by ts.seq) c, max(ts.minutes) mn from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '25'`);
+await db.exec(fs.readFileSync(R + 'abidjan.sql', 'utf8'));
+await db.exec(fs.readFileSync(R + 'abidjan.sql', 'utf8')); // rejouable
+{ const r = await q(`select string_agg(s.code, '>' order by ts.seq) c, max(ts.minutes) mn from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '25' and t.city_id = '00000000-0000-0000-0000-00000000b002'`);
   ok(r[0].c === 'CCF>MOU>MOK>SAD>MCP>MFI>HMF' && r[0].mn > 15 && r[0].mn < 90, 'Ligne 25 CCF → Hôpital de Mfilou : ' + r[0].c + ' · ' + r[0].mn + ' min'); }
 { const r = await q(`select string_agg(s.code, '>' order by ts.seq) c from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '1' and t.city_id = '00000000-0000-0000-0000-00000000b002'`);
   ok(r[0].c.includes('MAK>HMK>MAF'), 'Ligne 1 dessert l’hôpital de Makélékélé'); }
-{ const r = await q(`select string_agg(s.code, '>' order by ts.seq) c from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '4'`);
+{ const r = await q(`select string_agg(s.code, '>' order by ts.seq) c from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '4' and t.city_id = '00000000-0000-0000-0000-00000000b002'`);
   ok(r[0].c.startsWith('HMF>MFI'), 'Ligne 4 part de l’hôpital de Mfilou : ' + r[0].c); }
 await db.exec(`insert into pending_roles (email, role) values ('futur.admin@test.cg', 'super_admin')`);
 await db.exec(`insert into auth.users (email, raw_user_meta_data) values ('Futur.Admin@test.cg', '{"full_name":"Futur"}')`);
@@ -264,6 +266,14 @@ const seat2 = dup ? null : (await q(`select seat_no from booking_segments where 
 ok(dup || new Set(seat2).size === seat2.length, 'une place ne peut pas être vendue deux fois');
 const rideSeg = await as(pax, async () => (await q(`select * from request_segment_ride($1)`, [segs[0].id]))[0]);
 ok(rideSeg.status === 'requested' && rideSeg.payment_id, 'taxi de la 1re étape commandé, déjà payé');
+
+const ABJ = '00000000-0000-0000-0000-00000000b0a1';
+const abl = await q(`select mode::text m, count(*)::int n from lines where city_id = $1 and company_id = '00000000-0000-0000-0000-00000000a0e1' group by 1 order by 1`, [ABJ]);
+const nb = Object.fromEntries(abl.map((r) => [r.m, r.n]));
+ok(nb.bus === 8 && nb.navette === 4 && nb.metro === 1, `Abidjan · Corail Mobility CI : ${nb.bus} lignes SOTRA, ${nb.navette} lignes lagunaires, ${nb.metro} ligne de métro`);
+ok((await q(`select count(*)::int n from line_stops ls join lines l on l.id = ls.line_id where l.city_id = $1 and l.code = 'M1'`, [ABJ]))[0].n === 20, 'Métro ligne 1 : 20 stations d’Anyama Centre à Aérocité');
+ok((await q(`select currency_code c from countries where iso_code = 'CI'`))[0].c === 'XOF', 'Côte d’Ivoire en XOF');
+ok((await q(`select count(*)::int n from fare_policies where city_id = $1 and mode = 'taxi'`, [ABJ]))[0].n === 1, 'tarif taxi Abidjan');
 
 console.log(fails ? `\n${fails} échec(s)` : '\nTous les tests passent');
 process.exit(fails ? 1 : 0);

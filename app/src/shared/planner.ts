@@ -18,7 +18,7 @@ export type Leg =
 export interface Journey { id: string; tag: string; minutes: number; price: number; transfers: number;
   walkMin: number; legs: Leg[]; usesTaxi: boolean }
 
-export interface Fares { bus: number; navette: number; window: number; taxi: (km: number, min: number) => number }
+export interface Fares { bus: number; navette: number; metro?: number; window: number; taxi: (km: number, min: number) => number }
 
 const WALK_KMH = 4.5, DETOUR = 1.3, TAXI_KMH = 22;
 const MAX_WALK_ACCESS_KM = 1.2;      // au-delà : on propose le taxi pour rejoindre l'arrêt
@@ -37,7 +37,7 @@ interface Label { t: number; rides: number; walk: number; prev?: { stop: string;
 
 export function plan(o: Place, d: Place, net: { stops: NetStop[]; lineStops: NetLineStop[]; lines: NetLine[]; transfers: NetTransfer[] },
                      fares: Fares, opts: { modes?: string[]; allowTaxi?: boolean } = {}): Journey[] {
-  const modes = opts.modes ?? ['bus', 'navette'];
+  const modes = opts.modes ?? ['bus', 'navette', 'metro'];
   const lines = net.lines.filter((l) => modes.includes(l.mode));
   const lineById = new Map(lines.map((l) => [l.id, l]));
   const stopById = new Map(net.stops.map((s) => [s.id, s]));
@@ -173,12 +173,13 @@ export function plan(o: Place, d: Place, net: { stops: NetStop[]; lineStops: Net
   take([...pt].sort((a, b) => a.transfers - b.transfers || a.minutes - b.minutes)[0], 'Moins de correspondances');
   take([...pt].sort((a, b) => a.price - b.price || a.minutes - b.minutes).find((j) => !fastest || j.price < fastest.price), 'Le moins cher');
   take([...uniq].filter((j) => hasNav(j)).sort((a, b) => a.minutes - b.minutes)[0], 'Par la navette fluviale');
+  take([...pt].filter((j) => j.legs.some((l) => l.kind === 'ride' && l.mode === 'metro')).sort((a, b) => a.minutes - b.minutes)[0], 'Par le métro');
   const taxiDirect = uniq.find((j) => j.id === 'taxi');
   const taxiShare = (j: Journey) => j.legs.filter((l) => l.kind === 'taxi').reduce((s, l) => s + l.minutes, 0) / Math.max(1, j.minutes);
   // multimodal utile : le taxi ne fait que le premier / dernier kilomètre et reste nettement moins cher qu'un taxi direct
   const multi = [...uniq].filter((j) => rides(j) && j.usesTaxi && taxiShare(j) <= 0.4 && (!taxiDirect || j.price <= taxiDirect.price * 0.7))
     .sort((a, b) => a.minutes - b.minutes)[0];
-  if (multi && (!fastest || multi.minutes <= fastest.minutes - 8 || fastest.walkMin > 15)) take(multi, 'Bus + taxi');
+  if (multi && (!fastest || multi.minutes <= fastest.minutes - 8 || fastest.walkMin > 15)) take(multi, ({ metro: 'Métro', navette: 'Navette' } as Record<string, string>)[(multi.legs.find((l) => l.kind === 'ride') as any)?.mode] ? `${({ metro: 'Métro', navette: 'Navette' } as Record<string, string>)[(multi.legs.find((l) => l.kind === 'ride') as any).mode]} + taxi` : 'Bus + taxi');
   take(uniq.find((j) => j.id === 'walk'), 'À pied');
   take(uniq.find((j) => j.id === 'taxi'), 'Taxi porte à porte');
   return out;
@@ -191,6 +192,7 @@ function finish(legs: Leg[], fares: Fares, usesTaxi: boolean): Journey {
     if (l.kind === 'ride') {
       const boardAt = t + l.wait;
       if (l.mode === 'navette') { l.price = fares.navette; price += fares.navette; }
+      else if (l.mode === 'metro') { const f = fares.metro ?? fares.bus; l.price = f; price += f; }
       else if (windowStart < 0 || boardAt - windowStart > fares.window) { l.price = fares.bus; price += fares.bus; windowStart = boardAt; }
       t += l.wait + l.minutes;
     } else { price += l.price; t += l.minutes; }

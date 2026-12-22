@@ -11,6 +11,7 @@ import bzv from '../../../../supabase/brazzaville_bus.sql?raw';
 import nav from '../../../../supabase/brazzaville_navette.sql?raw';
 import bzv2 from '../../../../supabase/brazzaville_bus_2.sql?raw';
 import bzv3 from '../../../../supabase/brazzaville_reseau_3.sql?raw';
+import abj from '../../../../supabase/abidjan.sql?raw';
 import demo from './demo.sql?raw';
 
 const migrations = import.meta.glob('../../../../supabase/migrations/*.sql', {
@@ -19,7 +20,7 @@ const migrations = import.meta.glob('../../../../supabase/migrations/*.sql', {
 
 worker({
   async init() {
-    const db = await PGlite.create('idb://ride-demo-7', { extensions: { pgcrypto }, relaxedDurability: true });
+    const db = await PGlite.create('idb://ride-demo-8', { extensions: { pgcrypto }, relaxedDurability: true });
     const r = await db.query<{ t: string | null }>(`select to_regclass('public.countries')::text as t`);
     if (!r.rows[0].t) {
       await db.exec(stub);
@@ -33,6 +34,7 @@ worker({
       await db.exec(nav);
       await db.exec(bzv2);
       await db.exec(bzv3);
+      await db.exec(abj);
       await db.exec(demo);
     }
     return db;

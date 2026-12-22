@@ -134,3 +134,15 @@ select c::uuid, d::uuid, (select id from vehicles where fleet_number = v), now()
 from (values ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-0000000000d6', 'RT-101', 'in_progress'),
              ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-0000000000d7', 'RT-201', 'in_progress'),
              ('00000000-0000-0000-0000-00000000a0d2', '00000000-0000-0000-0000-0000000000d8', 'AE-01', 'planned')) x(c, d, v, s);
+
+-- Abidjan · Corail Mobility CI : administrateur et chauffeur de taxi de démonstration
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000a4', 'admin@corail-mobility.ci', '{"full_name":"Admin Corail Mobility CI"}'),
+ ('00000000-0000-0000-0000-0000000000d9', 'taxi.abj@corail-mobility.ci', '{"full_name":"Koffi Yao"}');
+update profiles set role = 'company_admin', company_id = '00000000-0000-0000-0000-00000000a0e1' where id = '00000000-0000-0000-0000-0000000000a4';
+update profiles set role = 'driver', company_id = '00000000-0000-0000-0000-00000000a0e1' where id = '00000000-0000-0000-0000-0000000000d9';
+insert into drivers (id, company_id, modes) values ('00000000-0000-0000-0000-0000000000d9', '00000000-0000-0000-0000-00000000a0e1', '{taxi}');
+update vehicles set last_seen_at = now() where company_id = '00000000-0000-0000-0000-00000000a0e1';
+insert into assignments (company_id, driver_id, vehicle_id, starts_at, ends_at, status, started_at)
+select '00000000-0000-0000-0000-00000000a0e1', '00000000-0000-0000-0000-0000000000d9', id, now() - interval '1 hour', now() + interval '10 hours', 'in_progress', now() - interval '1 hour'
+from vehicles where fleet_number = 'CT-401' and company_id = '00000000-0000-0000-0000-00000000a0e1';

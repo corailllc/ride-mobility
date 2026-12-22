@@ -63,7 +63,7 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
     ? ride.data[0] : null;
 
   const mapLines = lines.length
-    ? lines.map((l) => ({ id: l.id, color: l.color, label: (l.mode === 'navette' ? 'Navette ' : 'Ligne ') + l.code, road: l.mode !== 'navette',
+    ? lines.map((l) => ({ id: l.id, color: l.color, label: (l.mode === 'navette' ? 'Navette ' : l.mode === 'metro' ? 'Métro ' : 'Ligne ') + l.code, road: l.mode !== 'navette' && l.mode !== 'metro', weight: l.mode === 'metro' ? 6 : undefined,
         dash: l.mode === 'navette' ? '8 6' : undefined,
         points: ls.filter((s) => s.line_id === l.id).map((s) => [s.lat, s.lng] as [number, number]) }))
     : tpl.map((t) => ({ id: t.id, color: t.color, label: `Ligne ${t.code} · bientôt`,
@@ -101,7 +101,7 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
         <small>Lignes {tpl.map((t) => t.code).join(' et ')} en préparation{(city.launch_modes ?? []).includes('taxi') ? ' · le taxi est déjà disponible' : ''}</small></div>}
       {active && <RideStatus r={active} onPay={onPay} reload={ride.reload} />}
       <div className="modes chips">
-        {(['bus', 'taxi', 'navette', 'train'] as const).map((m) => (
+        {(['bus', 'taxi', 'navette', 'metro', 'train'] as const).filter((m) => m !== 'metro' || lines.some((l) => l.mode === 'metro')).map((m) => (
           <button key={m} className={'mode-b' + (!open(m) ? ' soon' : '')} style={{ ['--c' as any]: MODE_COLOR[m] }}
             onClick={() => open(m) && setSearch({ mode: m })} disabled={!open(m)}>
             <i><ModeIcon m={m} /></i><span>{m === 'navette' ? 'Navette' : MODE_LABEL[m]}{!open(m) && <small> · bientôt</small>}</span>
@@ -110,7 +110,7 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
       <div className="places">
         {hubs.slice(0, 5).map((s) => (
           <button key={s.id} className="place" onClick={() => setSearch({ to: s })}>
-            <span className="pl-ic">{s.modes?.includes('navette') ? '⛴' : /hôpital|chu/i.test(s.name) ? '✚' : '📍'}</span>
+            <span className="pl-ic">{s.modes?.includes('navette') ? '⛴' : s.modes?.includes('metro') ? '🚇' : /hôpital|chu/i.test(s.name) ? '✚' : '📍'}</span>
             <span className="pl-tx"><b>{s.name}</b><small>{s.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></span>
             <span className="pl-go" aria-hidden="true">›</span>
           </button>))}
@@ -147,6 +147,7 @@ function ModeIcon({ m }: { m: string }) {
     bus: <><rect x="4" y="3" width="16" height="15" rx="3" /><path d="M4 11h16M8 21v-3M16 21v-3" /><circle cx="8" cy="14.5" r="1" /><circle cx="16" cy="14.5" r="1" /></>,
     taxi: <><path d="M5 17h14v-5l-2-5H7l-2 5z" /><path d="M3 12h18M10 4h4v3" /><circle cx="8" cy="17" r="2" /><circle cx="16" cy="17" r="2" /></>,
     navette: <><path d="M3 14h18l-2.5 4h-13z" /><path d="M6 14V9h9l3 5" /><path d="M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1" /></>,
+    metro: <><rect x="5" y="3" width="14" height="14" rx="4" /><path d="M9 13V7l3 4 3-4v6M8 21l2-4M16 21l-2-4" /></>,
     train: <><rect x="6" y="3" width="12" height="14" rx="3" /><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4" /></>,
   };
   return <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{p[m]}</svg>;
@@ -166,11 +167,11 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
   const lineStops = useQuery((a) => a.select('v_line_stops', { order: 'seq' })).data ?? [];
   const transfers = useQuery((a) => a.select('transfers')).data ?? [];
   const fp = useQuery((a) => a.select('fare_policies', { eq: { city_id: city.id } }), [city.id]).data ?? [];
-  const modes = mode === 'navette' ? ['navette'] : mode === 'bus' ? ['bus'] : ['bus', 'navette'];
+  const modes = mode === 'navette' ? ['navette'] : mode === 'bus' ? ['bus'] : mode === 'metro' ? ['metro'] : ['bus', 'navette', 'metro'];
   const netLines = lines.filter((l) => modes.includes(l.mode));
   const servedIds = new Set(lineStops.filter((x) => netLines.some((l) => l.id === x.line_id)).map((x) => x.stop_id));
   // Navette : seules les gares desservies ; bus : arrêts desservis ; taxi / multimodal : tous les lieux
-  const choice = mode === 'navette' || mode === 'bus' ? stops.filter((s) => servedIds.has(s.id)) : stops;
+  const choice = mode === 'navette' || mode === 'bus' || mode === 'metro' ? stops.filter((s) => servedIds.has(s.id)) : stops;
   const near = useMemo(() => {
     const ref: [number, number] = me ?? [city.lat, city.lng];
     return [...choice].sort((a, b) => km(ref, [a.lat, a.lng]) - km(ref, [b.lat, b.lng]))[0];
@@ -224,7 +225,7 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
   const dest: Place | null = to ? { label: to.name, lat: to.lat, lng: to.lng, stopId: to.id } : null;
   const pol = (m: string) => fp.find((f) => f.mode === m && !f.company_id) ?? fp.find((f) => f.mode === m);
   const fares: Fares = {
-    bus: Number(pol('bus')?.base_amount ?? 150), navette: Number(pol('navette')?.base_amount ?? 1000),
+    bus: Number(pol('bus')?.base_amount ?? 150), navette: Number(pol('navette')?.base_amount ?? 1000), metro: Number(pol('metro')?.base_amount ?? pol('bus')?.base_amount ?? 500),
     window: Number(pol('bus')?.transfer_window_min ?? 90),
     taxi: (k, m) => { const t = pol('taxi'); if (!t) return Math.round(500 + 150 * k);
       return Math.round(Math.max(Number(t.min_amount ?? 0), Number(t.base_amount) + Number(t.per_km) * k + Number(t.per_minute) * m) / 50) * 50; },
@@ -240,7 +241,7 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
   const list = choice.filter((s) => s.name.toLowerCase().includes(q.toLowerCase()) && s.id !== origin?.stopId);
   const LEG_COLOR: Record<string, string> = { walk: '#8b958f', taxi: MODE_COLOR.taxi };
   const mapLines = j ? j.legs.map((l, i) => l.kind === 'ride'
-    ? { id: 'leg' + i, color: l.line.color, label: `${MODE_LABEL[l.mode]} ${l.line.code}`, points: l.stops.map((s) => [s.lat, s.lng] as [number, number]), road: l.mode !== 'navette', weight: 6 }
+    ? { id: 'leg' + i, color: l.line.color, label: `${MODE_LABEL[l.mode]} ${l.line.code}`, points: l.stops.map((s) => [s.lat, s.lng] as [number, number]), road: l.mode !== 'navette' && l.mode !== 'metro', weight: 6 }
     : { id: 'leg' + i, color: LEG_COLOR[l.kind], dash: l.kind === 'walk' ? '4 8' : '10 6', weight: 4, label: l.kind === 'walk' ? 'À pied' : 'Taxi',
         points: [[l.from.lat, l.from.lng], [l.to.lat, l.to.lng]] as [number, number][], road: l.kind === 'taxi' }) : [];
   const mapPoints = j ? [
@@ -253,7 +254,7 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
       p_pickup_lng: a.lng, p_dropoff_label: b.label, p_dropoff_lat: b.lat, p_dropoff_lng: b.lng }), 'Taxi demandé : recherche d’un chauffeur');
     if (r) { reloadRide(); onClose(); }
   };
-  const title = mode === 'navette' ? 'Navette fluviale' : mode === 'bus' ? 'Itinéraire en bus' : mode === 'taxi' ? 'Commander un taxi' : 'Trouver un trajet';
+  const title = mode === 'navette' ? 'Navette fluviale' : mode === 'metro' ? 'Itinéraire en métro' : mode === 'bus' ? 'Itinéraire en bus' : mode === 'taxi' ? 'Commander un taxi' : 'Trouver un trajet';
   const hm = (m: number) => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
   const at = (m: number) => new Date(Date.now() + m * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const resultsView = (<>
@@ -270,7 +271,7 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
                 <div className="jr-legs">{x.legs.map((l, k) => (
                   <span key={k} className={'leg ' + l.kind}>
                     {l.kind === 'walk' ? <>🚶 {l.minutes} min</> : l.kind === 'taxi' ? <>🚕 {l.minutes} min</>
-                      : <><i style={{ background: (l as any).line.color }}>{(l as any).line.code}</i>{(l as any).mode === 'navette' ? '⛴' : '🚌'} {l.minutes} min</>}
+                      : <><i style={{ background: (l as any).line.color }}>{(l as any).line.code}</i>{(l as any).mode === 'navette' ? '⛴' : (l as any).mode === 'metro' ? '🚇' : '🚌'} {l.minutes} min</>}
                   </span>))}</div>
                 <small className="muted">{x.transfers === 0 ? 'Direct' : `${x.transfers} correspondance${x.transfers > 1 ? 's' : ''}`}
                   {x.walkMin ? ` · ${x.walkMin} min à pied` : ''}{x.legs.some((l: any) => l.kind === 'ride' && l.mode === 'bus') ? ` · billet bus valable ${fares.window} min` : ''}</small>
@@ -336,7 +337,7 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
         </select></div>
       {!to ? (
         <>
-          <div className="fld"><small>{mode === 'navette' ? 'Gare d’arrivée' : 'Destination'}</small><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={mode === 'navette' ? 'Gare, embarcadère…' : 'Arrêt, quartier, hôpital, gare…'} /></div>
+          <div className="fld"><small>{mode === 'navette' ? 'Gare d’arrivée' : mode === 'metro' ? 'Station d’arrivée' : 'Destination'}</small><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={mode === 'navette' ? 'Gare, embarcadère…' : 'Arrêt, quartier, hôpital, gare…'} /></div>
           {mode === 'navette' && <p className="muted"><small>{choice.length} gares desservies par la navette fluviale.</small></p>}
           <div className="results">{list.map((s) => (
             <button key={s.id} className="res" onClick={() => setTo(s)}><b>{s.name}</b><small>{s.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></button>))}
