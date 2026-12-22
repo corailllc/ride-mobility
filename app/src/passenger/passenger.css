@@ -128,3 +128,16 @@ html, body { background: #2b2f2c; -webkit-text-size-adjust: 100%; text-size-adju
   .tabbar button span { font-size: 26px; }
 }
 .pax-map, .pax-map .leaflet-container { height: clamp(230px, 38vh, 560px) !important; }
+
+/* Itinéraires (façon SNCF Connect) */
+.trip-map .map { border-radius: 14px; }
+.opt.jr { cursor: pointer; border: 1.5px solid transparent; }
+.opt.jr.on { border-color: var(--c, #3f9446); }
+.jr-tag { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--c, #3f9446); }
+.jr-time { font-size: 18px; }
+.jr-legs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.jr-legs .leg { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.08); }
+.jr-legs .leg i { font-style: normal; font-weight: 700; color: #fff; border-radius: 4px; padding: 0 5px; font-size: 12px; }
+.jr-detail { list-style: none; padding: 0 0 0 14px; margin: 8px 0; border-left: 3px solid rgba(255,255,255,.15); display: grid; gap: 8px; font-size: 14px; }
+.jr-detail li.walk { color: #c9d0cb; }
+.jr-detail li .btn { margin-top: 6px; }

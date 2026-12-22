@@ -229,11 +229,18 @@ await db.exec(fs.readFileSync(R + 'congo.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'brazzaville_bus.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'brazzaville_navette.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'brazzaville_bus_2.sql', 'utf8'));
+await db.exec(fs.readFileSync(R + 'brazzaville_reseau_3.sql', 'utf8'));
+{ const r = await q(`select string_agg(s.code, '>' order by ts.seq) c, max(ts.minutes) mn from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '25'`);
+  ok(r[0].c === 'CCF>MOU>MOK>SAD>MCP>MFI>HMF' && r[0].mn > 15 && r[0].mn < 90, 'Ligne 25 CCF → Hôpital de Mfilou : ' + r[0].c + ' · ' + r[0].mn + ' min'); }
+{ const r = await q(`select string_agg(s.code, '>' order by ts.seq) c from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '1' and t.city_id = '00000000-0000-0000-0000-00000000b002'`);
+  ok(r[0].c.includes('MAK>HMK>MAF'), 'Ligne 1 dessert l’hôpital de Makélékélé'); }
+{ const r = await q(`select string_agg(s.code, '>' order by ts.seq) c from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '4'`);
+  ok(r[0].c.startsWith('HMF>MFI'), 'Ligne 4 part de l’hôpital de Mfilou : ' + r[0].c); }
 await db.exec(`insert into pending_roles (email, role) values ('futur.admin@test.cg', 'super_admin')`);
 await db.exec(`insert into auth.users (email, raw_user_meta_data) values ('Futur.Admin@test.cg', '{"full_name":"Futur"}')`);
 ok((await q(`select role::text r from profiles where email = 'Futur.Admin@test.cg'`))[0].r === 'super_admin', 'Rôle réservé appliqué à la création du compte');
 ok((await q(`select count(*)::int n from line_template_stops s join line_templates t on t.id = s.template_id where t.code = 'N1'`))[0].n === 5, 'Navette fluviale N1 : Beach → Mbamou → Feignan → Kintélé → Maluku');
-ok((await q(`select count(*)::int n from line_templates where city_id='00000000-0000-0000-0000-00000000b002' and mode = 'bus'`))[0].n === 13, 'Brazzaville : 13 lignes de bus de référence (1 à 8, 20 à 24)');
+ok((await q(`select count(*)::int n from line_templates where city_id='00000000-0000-0000-0000-00000000b002' and mode = 'bus'`))[0].n === 14, 'Brazzaville : 14 lignes de bus de référence (1 à 8, 20 à 25)');
 ok((await q(`select count(*)::int n from trips`))[0].n > 100, 'départs train et autocars générés pour 30 jours');
 const day = (await q(`select (current_date + 1)::text d`))[0].d;
 const cmp = await as(pax, async () => q(`select * from search_trips('00000000-0000-0000-0000-00000000b002','00000000-0000-0000-0000-00000000b003',$1)`, [day]));

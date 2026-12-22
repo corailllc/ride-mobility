@@ -1,23 +1,60 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-export interface MapLine { id: string; color: string; points: [number, number][]; label?: string }
+export interface MapLine { id: string; color: string; points: [number, number][]; label?: string;
+  /** pointillés (marche, taxi) */ dash?: string; weight?: number;
+  /** suivre les routes (calcul OSRM dans le navigateur, mis en cache) */ road?: boolean }
+
+// Tracés sur les routes réelles : service OSRM public, calculé dans le navigateur de l'utilisateur et mis en cache.
+const ROAD_CACHE = 'ride-road-v1:';
+const roadMem = new Map<string, [number, number][] | null>();
+async function roadGeometry(pts: [number, number][]): Promise<[number, number][] | null> {
+  const key = pts.map((p) => p[0].toFixed(4) + ',' + p[1].toFixed(4)).join(';');
+  if (roadMem.has(key)) return roadMem.get(key)!;
+  try { const c = localStorage.getItem(ROAD_CACHE + key); if (c) { const v = JSON.parse(c); roadMem.set(key, v); return v; } } catch { /* */ }
+  const out: [number, number][] = [];
+  try {
+    for (let i = 0; i < pts.length - 1; i += 24) {
+      const chunk = pts.slice(i, i + 25);
+      const url = 'https://router.project-osrm.org/route/v1/driving/' + chunk.map((p) => p[1] + ',' + p[0]).join(';') + '?overview=full&geometries=geojson';
+      const r = await fetch(url); if (!r.ok) throw new Error(String(r.status));
+      const j = await r.json(); const c = j.routes?.[0]?.geometry?.coordinates as [number, number][] | undefined;
+      if (!c) throw new Error('no route');
+      out.push(...c.map(([lng, lat]) => [lat, lng] as [number, number]));
+    }
+    roadMem.set(key, out); try { localStorage.setItem(ROAD_CACHE + key, JSON.stringify(out)); } catch { /* quota */ }
+    return out;
+  } catch { roadMem.set(key, null); return null; }
+}
 export interface MapPoint {
   id: string; lat: number; lng: number; label?: string; color?: string;
   kind?: 'stop' | 'hub' | 'vehicle' | 'me' | 'pin' | 'call'; text?: string;
 }
 
 /** Carte OpenStreetMap avec lignes et points. onPick : clic sur la carte. */
-export function MapView({ center, zoom = 14, lines = [], points = [], onPick, onPoint, height = 360, fit }: {
+export function MapView({ center, zoom = 14, lines = [], points = [], onPick, onPoint, height = 360, fit, fitKey, fitTo }: {
   center: [number, number]; zoom?: number; lines?: MapLine[]; points?: MapPoint[];
   onPick?: (lat: number, lng: number) => void; onPoint?: (id: string) => void; height?: number | string; fit?: boolean;
+  /** recadrer quand cette valeur change (ex. itinéraire choisi) */ fitKey?: string;
+  /** points sur lesquels cadrer (sinon tout) */ fitTo?: [number, number][];
 }) {
+  const [roads, setRoads] = useState<Record<string, [number, number][]>>({});
+  useEffect(() => {
+    let live = true;
+    for (const l of lines) if (l.road && l.points.length > 1) {
+      const k = l.id + ':' + l.points.length + ':' + l.points[0].join() + l.points[l.points.length - 1].join();
+      if (roads[k]) continue;
+      roadGeometry(l.points).then((g) => { if (live && g) setRoads((r) => ({ ...r, [k]: g })); });
+    }
+    return () => { live = false; };
+  }, [JSON.stringify(lines.filter((l) => l.road).map((l) => [l.id, l.points.length]))]);
+  const roadOf = (l: MapLine) => roads[l.id + ':' + l.points.length + ':' + l.points[0].join() + l.points[l.points.length - 1].join()];
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
   const pick = useRef(onPick); pick.current = onPick;
-  const fitted = useRef(false);
+  const fitted = useRef<any>(false);
 
   useEffect(() => {
     if (!el.current || map.current) return;
@@ -38,8 +75,10 @@ export function MapView({ center, zoom = 14, lines = [], points = [], onPick, on
     g.clearLayers();
     for (const l of lines) {
       if (l.points.length < 2) continue;
-      L.polyline(l.points, { color: '#fff', weight: 8, opacity: 0.9 }).addTo(g);
-      L.polyline(l.points, { color: l.color, weight: 5 }).bindTooltip(l.label ?? '').addTo(g);
+      const pts = (l.road && roadOf(l)) || l.points;
+      const w = l.weight ?? 5;
+      if (!l.dash) L.polyline(pts, { color: '#fff', weight: w + 3, opacity: 0.9 }).addTo(g);
+      L.polyline(pts, { color: l.color, weight: w, dashArray: l.dash }).bindTooltip(l.label ?? '').addTo(g);
     }
     for (const p of points) {
       const k = p.kind ?? 'stop';
@@ -54,11 +93,11 @@ export function MapView({ center, zoom = 14, lines = [], points = [], onPick, on
       if (p.label) mk.bindTooltip(p.label, { direction: 'top' });
       if (onPoint) mk.on('click', () => onPoint(p.id));
     }
-    if (fit && !fitted.current) {
-      const all: [number, number][] = [...lines.flatMap((l) => l.points), ...points.map((p) => [p.lat, p.lng] as [number, number])];
-      if (all.length > 1) { map.current.fitBounds(L.latLngBounds(all), { padding: [24, 24], animate: false }); fitted.current = true; }
+    if (fit && fitted.current !== (fitKey ?? true)) {
+      const all: [number, number][] = fitTo?.length ? fitTo : [...lines.flatMap((l) => l.points), ...points.map((p) => [p.lat, p.lng] as [number, number])];
+      if (all.length > 1) { map.current.fitBounds(L.latLngBounds(all), { padding: [28, 28], animate: false, maxZoom: 16 }); fitted.current = (fitKey ?? true) as any; }
     }
-  }, [JSON.stringify(lines), JSON.stringify(points)]);
+  }, [JSON.stringify(lines), JSON.stringify(points), JSON.stringify(roads), fitKey]);
 
   useEffect(() => { if (!fit && map.current) map.current.setView(center, map.current.getZoom(), { animate: false }); }, [center[0], center[1]]);
 

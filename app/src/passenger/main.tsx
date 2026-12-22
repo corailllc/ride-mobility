@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import '../shared/ui.css';
 import './passenger.css';
 import { AppRoot, useApp, useQuery, useAction, Badge, Modal } from '../shared/ui';
+import { plan, type Fares, type Place } from '../shared/planner';
 import { MapView } from '../shared/map';
 import { Journey } from './journey';
 import { MODE_LABEL, MODE_COLOR, STATUS_LABEL, PURPOSE_LABEL, money, time, dateTime } from '../shared/labels';
@@ -61,7 +62,8 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
     ? ride.data[0] : null;
 
   const mapLines = lines.length
-    ? lines.map((l) => ({ id: l.id, color: l.color, label: 'Ligne ' + l.code,
+    ? lines.map((l) => ({ id: l.id, color: l.color, label: (l.mode === 'navette' ? 'Navette ' : 'Ligne ') + l.code, road: l.mode !== 'navette',
+        dash: l.mode === 'navette' ? '8 6' : undefined,
         points: ls.filter((s) => s.line_id === l.id).map((s) => [s.lat, s.lng] as [number, number]) }))
     : tpl.map((t) => ({ id: t.id, color: t.color, label: `Ligne ${t.code} · bientôt`,
         points: ts.filter((s) => s.template_id === t.id).map((s) => [s.lat, s.lng] as [number, number]) }));
@@ -83,7 +85,8 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
         <small>Lignes {tpl.map((t) => t.code).join(' et ')} en préparation{(city.launch_modes ?? []).includes('taxi') ? ' · le taxi est déjà disponible' : ''}</small></div>}
       {active && <RideStatus r={active} onPay={onPay} reload={ride.reload} />}
       <div className="pax-map">
-        <MapView center={[city.lat, city.lng]} zoom={14} lines={mapLines} fit
+        <MapView center={[city.lat, city.lng]} zoom={14} lines={mapLines} fit fitKey={city.id}
+          fitTo={stops.filter((s) => km([s.lat, s.lng], [city.lat, city.lng]) < 15).map((s) => [s.lat, s.lng] as [number, number])}
           points={[...stops.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, label: s.name, kind: (s.is_hub ? 'hub' : 'stop') as any })),
             ...veh.filter((v) => v.last_lat).map((v) => ({ id: v.id, lat: v.last_lat, lng: v.last_lng, kind: 'vehicle' as const,
               text: v.fleet_number.replace(/^R./, ''), color: MODE_COLOR[v.mode], label: MODE_LABEL[v.mode] + ' ' + v.fleet_number })),
@@ -147,43 +150,72 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
 }) {
   const { api } = useApp();
   const act = useAction();
+  const mode = init.mode;   // undefined : multimodal (bus, navette, taxi)
+  const lines = useQuery((a) => a.select('v_lines', { eq: { city_id: city.id, status: 'active' } }), [city.id]).data ?? [];
+  const lineStops = useQuery((a) => a.select('v_line_stops', { order: 'seq' })).data ?? [];
+  const transfers = useQuery((a) => a.select('transfers')).data ?? [];
+  const fp = useQuery((a) => a.select('fare_policies', { eq: { city_id: city.id } }), [city.id]).data ?? [];
+  const modes = mode === 'navette' ? ['navette'] : mode === 'bus' ? ['bus'] : ['bus', 'navette'];
+  const netLines = lines.filter((l) => modes.includes(l.mode));
+  const servedIds = new Set(lineStops.filter((x) => netLines.some((l) => l.id === x.line_id)).map((x) => x.stop_id));
+  // Navette : seules les gares desservies ; bus : arrêts desservis ; taxi / multimodal : tous les lieux
+  const choice = mode === 'navette' || mode === 'bus' ? stops.filter((s) => servedIds.has(s.id)) : stops;
   const near = useMemo(() => {
     const ref: [number, number] = me ?? [city.lat, city.lng];
-    return [...stops].sort((a, b) => km(ref, [a.lat, a.lng]) - km(ref, [b.lat, b.lng]))[0];
-  }, [stops, me]);
-  const [from, setFrom] = useState<any>(null);
+    return [...choice].sort((a, b) => km(ref, [a.lat, a.lng]) - km(ref, [b.lat, b.lng]))[0];
+  }, [choice.length, me]);
+  const [from, setFrom] = useState<any>(me && mode !== 'navette' ? 'me' : null);
   const [to, setTo] = useState<any>(init.to ?? null);
   const [q, setQ] = useState('');
-  const [routes, setRoutes] = useState<any[] | null>(null);
-  const [taxi, setTaxi] = useState<number | null>(null);
-  const [fare, setFare] = useState<number | null>(null);
-  const f = from ?? near;
-  useEffect(() => {
-    if (!f || !to) return;
-    setRoutes(null); setTaxi(null);
-    api.rpc('find_routes', { p_from: f.id, p_to: to.id }, { set: true }).then(setRoutes).catch(() => setRoutes([]));
-    const d = Math.round(km([f.lat, f.lng], [to.lat, to.lng]) * 1.3 * 100) / 100;
-    api.rpc('quote_fare', { p_city: city.id, p_company: null, p_mode: 'taxi', p_km: d, p_minutes: d * 2.5 }).then(setTaxi).catch(() => setTaxi(null));
-    api.rpc('quote_fare', { p_city: city.id, p_company: null, p_mode: 'bus' }).then(setFare).catch(() => {});
-  }, [f?.id, to?.id]);
-  const list = stops.filter((s) => s.name.toLowerCase().includes(q.toLowerCase()) && s.id !== f?.id);
-  const bookTaxi = async () => {
-    const r = await act(() => api.rpc('request_ride', { p_city: city.id, p_mode: 'taxi', p_pickup_label: f.name, p_pickup_lat: f.lat,
-      p_pickup_lng: f.lng, p_dropoff_label: to.name, p_dropoff_lat: to.lat, p_dropoff_lng: to.lng }), 'Taxi demandé : recherche d’un chauffeur');
+  const [sel, setSel] = useState(0);
+  const origin: Place | null = from === 'me' && me ? { label: 'Ma position', lat: me[0], lng: me[1] }
+    : (from ?? near) ? { label: (from ?? near).name, lat: (from ?? near).lat, lng: (from ?? near).lng, stopId: (from ?? near).id } : null;
+  const dest: Place | null = to ? { label: to.name, lat: to.lat, lng: to.lng, stopId: to.id } : null;
+  const pol = (m: string) => fp.find((f) => f.mode === m && !f.company_id) ?? fp.find((f) => f.mode === m);
+  const fares: Fares = {
+    bus: Number(pol('bus')?.base_amount ?? 150), navette: Number(pol('navette')?.base_amount ?? 1000),
+    window: Number(pol('bus')?.transfer_window_min ?? 90),
+    taxi: (k, m) => { const t = pol('taxi'); if (!t) return Math.round(500 + 150 * k);
+      return Math.round(Math.max(Number(t.min_amount ?? 0), Number(t.base_amount) + Number(t.per_km) * k + Number(t.per_minute) * m) / 50) * 50; },
+  };
+  const journeys = useMemo(() => {
+    if (!origin || !dest || !lines.length) return null;
+    if (mode === 'taxi') return plan(origin, dest, { stops: [], lineStops: [], lines: [], transfers: [] }, fares, { allowTaxi: true }).filter((j) => j.id === 'taxi');
+    return plan(origin, dest, { stops, lineStops: lineStops as any, lines: netLines as any, transfers: transfers as any }, fares, { modes, allowTaxi: mode !== 'navette' });
+  }, [origin?.lat, origin?.lng, dest?.lat, dest?.lng, lines.length, lineStops.length, transfers.length, fp.length, mode]);
+  useEffect(() => setSel(0), [journeys]);
+  const j = journeys?.[sel];
+  const list = choice.filter((s) => s.name.toLowerCase().includes(q.toLowerCase()) && s.id !== origin?.stopId);
+  const LEG_COLOR: Record<string, string> = { walk: '#8b958f', taxi: MODE_COLOR.taxi };
+  const mapLines = j ? j.legs.map((l, i) => l.kind === 'ride'
+    ? { id: 'leg' + i, color: l.line.color, label: `${MODE_LABEL[l.mode]} ${l.line.code}`, points: l.stops.map((s) => [s.lat, s.lng] as [number, number]), road: l.mode !== 'navette', weight: 6 }
+    : { id: 'leg' + i, color: LEG_COLOR[l.kind], dash: l.kind === 'walk' ? '4 8' : '10 6', weight: 4, label: l.kind === 'walk' ? 'À pied' : 'Taxi',
+        points: [[l.from.lat, l.from.lng], [l.to.lat, l.to.lng]] as [number, number][], road: l.kind === 'taxi' }) : [];
+  const mapPoints = j ? [
+    { id: 'o', lat: origin!.lat, lng: origin!.lng, kind: 'me' as const, label: origin!.label },
+    ...j.legs.flatMap((l, i) => l.kind === 'ride' ? l.stops.map((s, k) => ({ id: `s${i}-${k}`, lat: s.lat, lng: s.lng, label: s.label,
+      kind: (k === 0 || k === l.stops.length - 1 ? 'hub' : 'stop') as any, color: l.line.color })) : []),
+    { id: 'd', lat: dest!.lat, lng: dest!.lng, kind: 'pin' as const, label: dest!.label, color: '#d43d3d' }] : [];
+  const bookTaxi = async (a: Place, b: Place) => {
+    const r = await act(() => api.rpc('request_ride', { p_city: city.id, p_mode: 'taxi', p_pickup_label: a.label, p_pickup_lat: a.lat,
+      p_pickup_lng: a.lng, p_dropoff_label: b.label, p_dropoff_lat: b.lat, p_dropoff_lng: b.lng }), 'Taxi demandé : recherche d’un chauffeur');
     if (r) { reloadRide(); onClose(); }
   };
-  const showBus = init.mode !== 'taxi';
-  const showTaxi = init.mode !== 'bus' && init.mode !== 'navette';
+  const title = mode === 'navette' ? 'Navette fluviale' : mode === 'bus' ? 'Itinéraire en bus' : mode === 'taxi' ? 'Commander un taxi' : 'Trouver un trajet';
+  const hm = (m: number) => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
+  const at = (m: number) => new Date(Date.now() + m * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   return (
     <div className="sheet" role="dialog" aria-label="Itinéraire">
-      <header className="sheet-head"><button className="round" onClick={onClose} aria-label="Retour">←</button><h2>Trouver un trajet</h2></header>
+      <header className="sheet-head"><button className="round" onClick={onClose} aria-label="Retour">←</button><h2>{title}</h2></header>
       <div className="fld"><small>Départ</small>
-        <select value={f?.id ?? ''} onChange={(e) => setFrom(stops.find((s) => s.id === e.target.value))}>
-          {stops.map((s) => <option key={s.id} value={s.id}>{s.id === near?.id ? `${s.name} (le plus proche)` : s.name}</option>)}
+        <select value={from === 'me' ? 'me' : (from ?? near)?.id ?? ''} onChange={(e) => setFrom(e.target.value === 'me' ? 'me' : choice.find((s) => s.id === e.target.value))}>
+          {me && mode !== 'navette' && <option value="me">📍 Ma position</option>}
+          {choice.map((s) => <option key={s.id} value={s.id}>{s.id === near?.id ? `${s.name} (le plus proche)` : s.name}</option>)}
         </select></div>
       {!to ? (
         <>
-          <div className="fld"><small>Destination</small><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Arrêt, quartier, lieu…" /></div>
+          <div className="fld"><small>{mode === 'navette' ? 'Gare d’arrivée' : 'Destination'}</small><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={mode === 'navette' ? 'Gare, embarcadère…' : 'Arrêt, quartier, hôpital, gare…'} /></div>
+          {mode === 'navette' && <p className="muted"><small>{choice.length} gares desservies par la navette fluviale.</small></p>}
           <div className="results">{list.map((s) => (
             <button key={s.id} className="res" onClick={() => setTo(s)}><b>{s.name}</b><small>{s.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></button>))}
           </div>
@@ -191,22 +223,35 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
       ) : (
         <>
           <div className="fld"><small>Destination</small><div className="row between"><b>{to.name}</b><button className="link" onClick={() => setTo(null)}>Changer</button></div></div>
-          <h3 className="pax-h3">Trajets proposés</h3>
+          {j && <div className="trip-map"><MapView center={[dest!.lat, dest!.lng]} lines={mapLines} points={mapPoints} fit fitKey={journeys!.length + ':' + sel + ':' + j.id} height={260} /></div>}
+          <h3 className="pax-h3">Itinéraires proposés</h3>
+          {journeys === null && <p className="muted">Calcul des itinéraires…</p>}
+          {journeys?.length === 0 && <p className="muted">Aucun itinéraire trouvé pour l’instant : essayez un autre arrêt de départ ou le taxi.</p>}
           <div className="opts">
-            {showBus && routes === null && <p className="muted">Recherche…</p>}
-            {showBus && routes?.map((r) => (
-              <div key={r.line_id} className="opt" style={{ ['--c' as any]: r.color }}>
-                <div className="row between"><b>{MODE_LABEL[r.mode]} · ligne {r.code}</b><span>{fare != null ? money(fare) : '…'}</span></div>
-                <small>{r.minutes} min · {r.stops_count} arrêts · {Number(r.km).toFixed(1)} km · correspondances gratuites 90 min</small>
-                <button className="cta" onClick={() => { onClose(); onTab('pass'); }}>Voyager avec mon Go Pass</button>
+            {journeys?.map((x, i) => (
+              <div key={x.id + i} className={'opt jr' + (i === sel ? ' on' : '')} onClick={() => setSel(i)} role="button" tabIndex={0}
+                   style={{ ['--c' as any]: (x.legs.find((l) => l.kind === 'ride') as any)?.line?.color ?? MODE_COLOR.taxi }}>
+                <div className="row between"><span className="jr-tag">{x.tag}</span><b>{x.price ? money(x.price) : 'Gratuit'}</b></div>
+                <div className="row between"><b className="jr-time">{at(0)} → {at(x.minutes)}</b><span>{hm(x.minutes)}</span></div>
+                <div className="jr-legs">{x.legs.map((l, k) => (
+                  <span key={k} className={'leg ' + l.kind}>
+                    {l.kind === 'walk' ? <>🚶 {l.minutes} min</> : l.kind === 'taxi' ? <>🚕 {l.minutes} min</>
+                      : <><i style={{ background: (l as any).line.color }}>{(l as any).line.code}</i>{(l as any).mode === 'navette' ? '⛴' : '🚌'} {l.minutes} min</>}
+                  </span>))}</div>
+                <small className="muted">{x.transfers === 0 ? 'Direct' : `${x.transfers} correspondance${x.transfers > 1 ? 's' : ''}`}
+                  {x.walkMin ? ` · ${x.walkMin} min à pied` : ''}{x.legs.some((l: any) => l.kind === 'ride' && l.mode === 'bus') ? ` · billet bus valable ${fares.window} min` : ''}</small>
+                {i === sel && <ol className="jr-detail">{x.legs.map((l, k) => (
+                  <li key={k} className={l.kind}>
+                    {l.kind === 'ride' ? <><b>{MODE_LABEL[l.mode]} {l.line.code}</b> direction {l.direction}<br />
+                        <small>Montée à <b>{l.from.label}</b> · attente ~{l.wait} min · {l.stops.length - 1} arrêt{l.stops.length > 2 ? 's' : ''} · descente à <b>{l.to.label}</b>{l.price ? ` · ${money(l.price)}` : ' · inclus (correspondance)'}</small></>
+                      : l.kind === 'taxi' ? <><b>Taxi</b> {l.from.label} → {l.to.label}<br /><small>{l.minutes} min · {l.km.toFixed(1)} km · {money(l.price)}</small>
+                          <button className="btn sm" onClick={(e) => { e.stopPropagation(); bookTaxi(l.from, l.to); }}>Commander ce taxi</button></>
+                      : <><b>À pied</b> jusqu’à {l.to.label}<br /><small>{l.minutes} min · {(l.km * 1000).toFixed(0)} m</small></>}
+                  </li>))}</ol>}
+                {i === sel && (x.id === 'taxi'
+                  ? <button className="cta" onClick={() => bookTaxi(origin!, dest!)}>Commander un taxi</button>
+                  : x.legs.some((l) => l.kind === 'ride') && <button className="cta" onClick={() => { onClose(); onTab('pass'); }}>Voyager avec mon Go Pass</button>)}
               </div>))}
-            {showBus && routes?.length === 0 && <p className="muted">Pas de ligne de bus en service entre ces deux arrêts pour l’instant.</p>}
-            {showTaxi && (
-              <div className="opt" style={{ ['--c' as any]: MODE_COLOR.taxi }}>
-                <div className="row between"><b>Ride Taxi</b><span>{taxi != null ? money(taxi) : '…'}</span></div>
-                <small>Porte à porte · {(km([f.lat, f.lng], [to.lat, to.lng]) * 1.3).toFixed(1)} km · paiement Corail Pay à l’arrivée</small>
-                <button className="cta" onClick={bookTaxi} disabled={taxi == null}>Commander un taxi</button>
-              </div>)}
           </div>
         </>
       )}
