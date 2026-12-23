@@ -12,7 +12,12 @@ export function createSupabaseApi(url: string, key: string): Api {
     uid = s?.user.id ?? null; listeners.forEach((l) => l(uid));
     if (e === 'PASSWORD_RECOVERY') { recovering = true; recovery.forEach((r) => r()); }
   });
-  const here = () => location.origin + location.pathname;
+  // Lien des e-mails (confirmation, mot de passe oublié) : dans l'APK la page est servie depuis
+  // « https://localhost », adresse qu'un lien d'e-mail ne peut pas ouvrir ; on renvoie alors vers
+  // la version en ligne de l'app voyageur, où le nouveau mot de passe est choisi.
+  const WEB_PASSENGER = 'https://corailllc.github.io/ride-mobility/app/passenger/';
+  const inApk = () => !!(window as any).Capacitor?.isNativePlatform?.() || location.hostname === 'localhost' && !location.port;
+  const here = () => inApk() ? WEB_PASSENGER : location.origin + location.pathname;
 
   const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message); };
   const applyEq = (q: any, eq?: Eq) => {
