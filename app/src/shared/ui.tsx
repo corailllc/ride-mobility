@@ -174,16 +174,48 @@ function Denied({ appName, roles }: { appName: string; roles: string[] }) {
 // ---------------------------------------------------------------------
 // Données
 // ---------------------------------------------------------------------
+// Cache des requêtes : la donnée déjà connue s'affiche tout de suite, puis elle est rafraîchie
+// en arrière-plan ; deux écrans qui demandent la même chose partagent une seule requête.
+// Les tables publiques de référence (villes, arrêts, lignes, tarifs…) sont aussi gardées sur le
+// téléphone pour un démarrage instantané ; les données personnelles restent en mémoire seulement.
+const QC = new Map<string, { data: any; at: number }>();
+const INFLIGHT = new Map<string, Promise<any>>();
+const PERSIST = /'(cities|countries|stops|v_stops|v_lines|lines|v_line_stops|line_stops|transfers|fare_policies|intercity_routes|v_line_templates|v_line_template_stops|v_pass_products|toll_points)'/;
+const LS = 'ride-qc-v1:';
+function qcGet(k: string) {
+  const m = QC.get(k); if (m) return m.data;
+  if (!PERSIST.test(k)) return undefined;
+  try { const v = localStorage.getItem(LS + k); if (v) { const d = JSON.parse(v); QC.set(k, { data: d, at: 0 }); return d; } } catch { /* stockage indisponible */ }
+  return undefined;
+}
+function qcSet(k: string, d: any) {
+  QC.set(k, { data: d, at: Date.now() });
+  if (PERSIST.test(k)) try { const v = JSON.stringify(d); if (v.length < 400_000) localStorage.setItem(LS + k, v); } catch { /* quota */ }
+}
 export function useQuery<T = Row[]>(fn: (api: Api) => Promise<T>, deps: any[] = [], watch?: string[]) {
-  const { api } = useApp();
-  const [data, setData] = useState<T | null>(null);
+  const { api, uid } = useApp();
+  const key = api.mode + '|' + (uid ?? '') + '|' + fn.toString().replace(/\s+/g, ' ') + '|' + JSON.stringify(deps);
+  const [data, setData] = useState<T | null>(() => qcGet(key) ?? null);
   const [error, setError] = useState<string | null>(null);
   const fnRef = useRef(fn); fnRef.current = fn;
-  const reload = useCallback(() => {
-    fnRef.current(api).then((d) => { setData(d); setError(null); }).catch((e) => { console.error('Requête :', e.message); setError(e.message); });
+  const keyRef = useRef(key); keyRef.current = key;
+  // share = true au montage (requête partagée) ; un rafraîchissement demandé après une action repart toujours du serveur
+  const reload = useCallback((share?: unknown) => {
+    const k = keyRef.current;
+    let p = share === true ? INFLIGHT.get(k) : undefined;
+    if (!p) { const q: Promise<any> = fnRef.current(api).finally(() => { if (INFLIGHT.get(k) === q) INFLIGHT.delete(k); }); p = q; INFLIGHT.set(k, q); }
+    p.then((d) => { qcSet(k, d); if (keyRef.current === k) { setData(d); setError(null); } })
+     .catch((e) => { console.error('Requête :', e.message); if (keyRef.current === k) setError(e.message); });
   }, [api]);
-  useEffect(reload, [reload, ...deps]);
-  useEffect(() => (watch ? api.watch(watch, reload) : undefined), [api, reload, watch?.join()]);
+  useEffect(() => { const c = qcGet(key); setData(c !== undefined ? c : null); reload(true); }, [reload, key]);
+  // mises à jour en direct regroupées : au plus un rafraîchissement toutes les 3 s
+  useEffect(() => {
+    if (!watch) return undefined;
+    let t: any = null, last = 0;
+    const kick = () => { if (t) return; const wait = Math.max(0, 3000 - (Date.now() - last)); t = setTimeout(() => { t = null; last = Date.now(); reload(); }, wait); };
+    const off = api.watch(watch, kick);
+    return () => { off(); if (t) clearTimeout(t); };
+  }, [api, reload, watch?.join()]);
   return { data, error, reload, loading: data === null && !error };
 }
 

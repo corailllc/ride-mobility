@@ -98,13 +98,14 @@ function Drive({ me, asg, cityId, reload }: { me: any; asg: any; cityId?: string
   const online = asg?.status === 'in_progress';
   const city = useQuery((a) => cityId ? a.select('cities', { eq: { id: cityId } }) : Promise.resolve([]), [cityId]).data?.[0];
   const here = useHere(city ? [city.lat, city.lng] : null);
-  const zones = (useQuery((a) => cityId && online ? a.rpc('demand_zones', { p_city: cityId }) : Promise.resolve([]), [cityId, online], ['ride_requests']).data ?? []) as any[];
+  const zonesQ = (useQuery((a) => cityId && online ? a.rpc('demand_zones', { p_city: cityId }, { set: true }) : Promise.resolve([]), [cityId, online], ['ride_requests']).data ?? []) as any;
+  const zones: any[] = Array.isArray(zonesQ) ? zonesQ : [];
   const rides = useQuery((x) => x.select('v_rides', { order: 'requested_at', desc: true, limit: 60 }), [], ['ride_requests']);
   const declined = useQuery((x) => x.select('ride_declines', { eq: { driver_id: uid! } }), [uid], ['ride_declines']);
   const [skip, setSkip] = useState<string[]>([]);
   const [rate, setRate] = useState<any | null>(null);
   const [sos, setSos] = useState(false);
-  if (asg) useGps(asg);
+  useGps(asg);
   const all = rides.data ?? [];
   const mine = all.find((r) => r.driver_id === uid && !['completed', 'cancelled'].includes(r.status));
   const gone = new Set([...skip, ...(declined.data ?? []).map((d) => d.ride_id)]);
@@ -431,14 +432,14 @@ function Service({ a, onBack, reload }: { a: any; onBack: () => void; reload: ()
 function useGps(a: any) {
   const { api } = useApp();
   useEffect(() => {
-    if (a.status !== 'in_progress' || !navigator.geolocation) return;
+    if (!a || a.status !== 'in_progress' || !navigator.geolocation) return;
     let last = 0;
     const id = navigator.geolocation.watchPosition((p) => {
       if (Date.now() - last < 15000) return; last = Date.now();
       api.rpc('report_position', { p_vehicle: a.vehicle_id, p_lat: p.coords.latitude, p_lng: p.coords.longitude, p_battery: null }).catch(() => {});
     }, () => {}, { enableHighAccuracy: true });
     return () => navigator.geolocation.clearWatch(id);
-  }, [a.id, a.status]);
+  }, [a?.id, a?.status]);
 }
 
 function Validator({ a, onDone }: { a: any; onDone?: () => void }) {

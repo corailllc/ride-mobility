@@ -37,120 +37,146 @@ const taxiMin = (km: number) => { const k = km * DETOUR; return Math.max(3, Math
 const BIKE_KMH = 14;
 const bikeMin = (km: number) => Math.max(2, Math.round(km * DETOUR / BIKE_KMH * 60) + 2);
 
-interface Label { t: number; rides: number; walk: number; prev?: { stop: string; leg: Leg } }
+// Étiquette RAPTOR : arrivée au plus tôt, avec un pointeur vers l'étiquette précédente (chemin exact)
+interface Label { t: number; rides: number; walk: number; leg: Leg; parent: Label | null; line?: string }
 
-export function plan(o: Place, d: Place, net: { stops: NetStop[]; lineStops: NetLineStop[]; lines: NetLine[]; transfers: NetTransfer[] },
-                     fares: Fares, opts: { modes?: string[]; allowTaxi?: boolean } = {}): Journey[] {
-  const modes = opts.modes ?? ['bus', 'navette', 'metro'];
-  const lines = net.lines.filter((l) => modes.includes(l.mode));
+// Réseau prétraité (lignes, arrêts desservis, correspondances à pied) : calculé une fois par jeu de données
+interface Net { lineById: Map<string, NetLine>; stopById: Map<string, NetStop>; byLine: Map<string, NetLineStop[]>;
+  linesAt: Map<string, string[]>; servedStops: NetStop[]; walkLinks: Map<string, { to: string; min: number }[]> }
+let netCache: { key: unknown[]; net: Net } | null = null;
+function prepare(src: { stops: NetStop[]; lineStops: NetLineStop[]; lines: NetLine[]; transfers: NetTransfer[] }, modes: string[]): Net {
+  const key = [src.stops, src.lineStops, src.lines, src.transfers, modes.join()];
+  if (netCache && netCache.key.every((k, i) => k === key[i])) return netCache.net;
+  const lines = src.lines.filter((l) => modes.includes(l.mode));
   const lineById = new Map(lines.map((l) => [l.id, l]));
-  const stopById = new Map(net.stops.map((s) => [s.id, s]));
-  const P = (s: NetStop): Place => ({ label: s.name, lat: s.lat, lng: s.lng, stopId: s.id });
+  const stopById = new Map(src.stops.map((s) => [s.id, s]));
   const byLine = new Map<string, NetLineStop[]>();
-  for (const ls of net.lineStops) if (lineById.has(ls.line_id) && stopById.has(ls.stop_id)) {
+  for (const ls of src.lineStops) if (lineById.has(ls.line_id) && stopById.has(ls.stop_id)) {
     (byLine.get(ls.line_id) ?? byLine.set(ls.line_id, []).get(ls.line_id)!).push(ls);
   }
   byLine.forEach((v) => v.sort((a, b) => a.seq - b.seq));
-  const served = new Set([...byLine.values()].flat().map((x) => x.stop_id));
-  const servedStops = net.stops.filter((s) => served.has(s.id));
+  const linesAt = new Map<string, string[]>();
+  for (const [lid, seq] of byLine) for (const x of seq) { const a = linesAt.get(x.stop_id) ?? linesAt.set(x.stop_id, []).get(x.stop_id)!; if (!a.includes(lid)) a.push(lid); }
+  const servedStops = src.stops.filter((s) => linesAt.has(s.id));
   const walkLinks = new Map<string, { to: string; min: number }[]>();
-  const addWalk = (a: string, b: string, min: number) => (walkLinks.get(a) ?? walkLinks.set(a, []).get(a)!).push({ to: b, min });
-  for (const t of net.transfers) if (served.has(t.from_stop_id) && served.has(t.to_stop_id)) addWalk(t.from_stop_id, t.to_stop_id, t.walk_minutes);
-  for (const a of servedStops) for (const b of servedStops) if (a.id !== b.id) {
-    const k = kmBetween([a.lat, a.lng], [b.lat, b.lng]);
-    if (k <= TRANSFER_WALK_KM) addWalk(a.id, b.id, walkMin(k));
+  const addWalk = (a: string, b: string, min: number) => {
+    const l = walkLinks.get(a) ?? walkLinks.set(a, []).get(a)!; const e = l.find((x) => x.to === b);
+    if (e) e.min = Math.min(e.min, min); else l.push({ to: b, min });
+  };
+  for (const t of src.transfers) if (linesAt.has(t.from_stop_id) && linesAt.has(t.to_stop_id)) { addWalk(t.from_stop_id, t.to_stop_id, t.walk_minutes); addWalk(t.to_stop_id, t.from_stop_id, t.walk_minutes); }
+  // arrêts proches (≈ 450 m) : correspondance à pied ; tri par latitude pour éviter de tout comparer à tout
+  const sorted = [...servedStops].sort((a, b) => a.lat - b.lat);
+  const dLat = TRANSFER_WALK_KM / 111;
+  for (let i = 0; i < sorted.length; i++) for (let j = i + 1; j < sorted.length && sorted[j].lat - sorted[i].lat <= dLat; j++) {
+    const a = sorted[i], b = sorted[j], k = kmBetween([a.lat, a.lng], [b.lat, b.lng]);
+    if (k <= TRANSFER_WALK_KM) { addWalk(a.id, b.id, walkMin(k)); addWalk(b.id, a.id, walkMin(k)); }
   }
+  const net = { lineById, stopById, byLine, linesAt, servedStops, walkLinks };
+  netCache = { key, net };
+  return net;
+}
 
+export function plan(o: Place, d: Place, src: { stops: NetStop[]; lineStops: NetLineStop[]; lines: NetLine[]; transfers: NetTransfer[] },
+                     fares: Fares, opts: { modes?: string[]; allowTaxi?: boolean } = {}): Journey[] {
+  const modes = opts.modes ?? ['bus', 'navette', 'metro'];
+  const N = prepare(src, modes);
+  const { lineById, stopById, byLine, linesAt, servedStops, walkLinks } = N;
+  const P = (s: NetStop): Place => ({ label: s.name, lat: s.lat, lng: s.lng, stopId: s.id });
   const results: Journey[] = [];
   const oLL: LL = [o.lat, o.lng], dLL: LL = [d.lat, d.lng];
   const directKm = kmBetween(oLL, dLL);
+  const ROUNDS = 4;   // jusqu'à 3 correspondances
 
-  // Accès et sortie : à pied si possible, sinon en taxi (option multimodale)
-  // les arrêts les plus proches, plus l'arrêt le plus proche de chaque ligne (pour ne rater ni une ligne directe ni la navette)
+  // Accès et sortie : à pied si possible, sinon taxi ou vélo (premier / dernier kilomètre).
+  // On garde les arrêts les plus proches et l'arrêt le plus proche de chaque ligne.
   type AK = 'walk' | 'taxi' | 'bike';
-  const access = (pt: LL, kind: AK) => {
+  const near = (pt: LL) => servedStops.map((s) => ({ s, k: kmBetween(pt, [s.lat, s.lng]) })).sort((a, b) => a.k - b.k);
+  const nearO = near(oLL), nearD = near(dLL);
+  const access = (cand: { s: NetStop; k: number }[], kind: AK) => {
     const ok = (k: number) => kind === 'taxi' ? k > 0.6 && k <= MAX_TAXI_ACCESS_KM : kind === 'bike' ? k > 0.7 && k <= 5 : k <= MAX_WALK_ACCESS_KM;
-    const cand = servedStops.map((s) => ({ s, k: kmBetween(pt, [s.lat, s.lng]) }))
-      .filter((x) => ok(x.k)).sort((a, b) => a.k - b.k);
-    const keep = new Map(cand.slice(0, kind === 'walk' ? 6 : 4).map((x) => [x.s.id, x]));
-    for (const seq of byLine.values()) {
-      const ids = new Set(seq.map((x) => x.stop_id));
-      const c = cand.find((x) => ids.has(x.s.id)); if (c) keep.set(c.s.id, c);
-    }
+    const c = cand.filter((x) => ok(x.k));
+    const keep = new Map(c.slice(0, kind === 'walk' ? 8 : 5).map((x) => [x.s.id, x]));
+    const seenLine = new Set<string>();
+    for (const x of c) for (const lid of linesAt.get(x.s.id) ?? []) if (!seenLine.has(lid)) { seenLine.add(lid); keep.set(x.s.id, x); }
     return [...keep.values()];
   };
-
   const mk = (kind: AK, from: Place, to: Place, k: number): Leg => kind === 'taxi'
     ? { kind: 'taxi', from, to, minutes: taxiMin(k), km: k * DETOUR, price: fares.taxi(k * DETOUR, taxiMin(k)) }
     : kind === 'bike' ? { kind: 'bike', from, to, minutes: bikeMin(k), km: k * DETOUR, price: fares.bike!(k * DETOUR, bikeMin(k)) }
     : { kind: 'walk', from, to, minutes: walkMin(k), km: k * DETOUR, price: 0 };
   const kinds: AK[] = ['walk', ...(opts.allowTaxi === false ? [] : ['taxi' as AK]), ...(fares.bike ? ['bike' as AK] : [])];
+
   for (const af of kinds) for (const al of kinds) {
-    if (af !== 'walk' && al !== 'walk' && af !== al) continue;
-    const starts = access(oLL, af), ends = access(dLL, al);
+    if (af !== 'walk' && al !== 'walk') continue;          // taxi ou vélo à un seul bout
+    const starts = access(nearO, af), ends = access(nearD, al);
     if (!starts.length || !ends.length) continue;
-    // Plus court chemin par nombre de montées (RAPTOR simplifié : 3 montées au plus)
-    let best = new Map<string, Label>();
+    const tau = new Map<string, number>();                  // meilleure arrivée, toutes montées confondues
+    const rounds: Map<string, Label>[] = [new Map()];
     for (const x of starts) {
-      const leg: Leg = mk(af, o, P(x.s), x.k);
-      const l: Label = { t: leg.minutes, rides: 0, walk: leg.kind === 'walk' ? leg.minutes : 0, prev: { stop: '@o', leg } };
-      if (!best.has(x.s.id) || best.get(x.s.id)!.t > l.t) best.set(x.s.id, l);
+      const leg = mk(af, o, P(x.s), x.k);
+      const l: Label = { t: leg.minutes, rides: 0, walk: leg.kind === 'walk' ? leg.minutes : 0, leg, parent: null };
+      if (!(tau.get(x.s.id)! <= l.t)) { rounds[0].set(x.s.id, l); tau.set(x.s.id, l.t); }
     }
-    const rounds: Map<string, Label>[] = [new Map(best)];
-    for (let r = 1; r <= 3; r++) {
-      const next = new Map<string, Label>();
-      const prevRound = rounds[r - 1];
-      for (const [lid, seq] of byLine) {
-        const line = lineById.get(lid)!;
+    // borne : on n'explore pas au-delà de l'arrivée déjà trouvée + 20 min
+    let bound = Infinity;
+    const endK = new Map(ends.map((e) => [e.s.id, e]));
+    for (let r = 1; r <= ROUNDS; r++) {
+      const prev = rounds[r - 1], cur = new Map<string, Label>();
+      // lignes à parcourir : celles qui passent par un arrêt amélioré au tour précédent
+      const todo = new Set<string>();
+      for (const sid of prev.keys()) for (const lid of linesAt.get(sid) ?? []) todo.add(lid);
+      for (const lid of todo) {
+        const seq = byLine.get(lid)!, line = lineById.get(lid)!;
         const wait = Math.min(15, Math.round((line.headway_peak_min ?? 10) / 2));
-        for (let i = 0; i < seq.length; i++) {
-          const board = prevRound.get(seq[i].stop_id); if (!board) continue;
-          for (const dir of [1, -1]) for (let j = i + dir; j >= 0 && j < seq.length; j += dir) {
-            const ride = Math.abs(seq[j].minutes - seq[i].minutes);
-            const t = board.t + wait + ride;
-            const cur = next.get(seq[j].stop_id) ?? best.get(seq[j].stop_id);
-            if (cur && cur.t <= t && cur.rides <= r) continue;
-            const pass = (dir === 1 ? seq.slice(i, j + 1) : seq.slice(j, i + 1).reverse()).map((x) => P(stopById.get(x.stop_id)!));
-            const term = stopById.get((dir === 1 ? seq[seq.length - 1] : seq[0]).stop_id)!;
-            const leg: Leg = { kind: 'ride', mode: line.mode, line, from: pass[0], to: pass[pass.length - 1], minutes: ride,
-              km: Math.abs(Number(seq[j].km) - Number(seq[i].km)), wait, stops: pass, direction: term.name, price: 0 };
-            next.set(seq[j].stop_id, { t, rides: r, walk: board.walk, prev: { stop: seq[i].stop_id, leg } });
+        for (const dir of [1, -1]) {
+          let board: { i: number; lab: Label; key: number } | null = null;
+          for (let n = 0; n < seq.length; n++) {
+            const i = dir === 1 ? n : seq.length - 1 - n;
+            const x = seq[i];
+            if (board) {
+              const ride = Math.abs(x.minutes - seq[board.i].minutes);
+              const t = board.lab.t + wait + ride;
+              if (t < (tau.get(x.stop_id) ?? Infinity) && t < bound) {
+                const a = board.i, pass = (dir === 1 ? seq.slice(a, i + 1) : seq.slice(i, a + 1).reverse()).map((y) => P(stopById.get(y.stop_id)!));
+                const term = stopById.get((dir === 1 ? seq[seq.length - 1] : seq[0]).stop_id)!;
+                const leg: Leg = { kind: 'ride', mode: line.mode, line, from: pass[0], to: pass[pass.length - 1], minutes: ride,
+                  km: Math.abs(Number(x.km) - Number(seq[a].km)), wait, stops: pass, direction: term.name, price: 0 };
+                cur.set(x.stop_id, { t, rides: r, walk: board.lab.walk, leg, parent: board.lab, line: lid });
+                tau.set(x.stop_id, t);
+              }
+            }
+            // montée possible ici (jamais deux fois de suite sur la même ligne)
+            const lab = prev.get(x.stop_id);
+            if (lab && lab.line !== lid) {
+              const k = lab.t - dir * x.minutes;   // départ « ramené » au terminus : plus petit = meilleur
+              if (!board || k < board.key) board = { i, lab, key: k };
+            }
           }
         }
       }
-      // correspondances à pied après la montée
-      for (const [sid, l] of [...next]) for (const w of walkLinks.get(sid) ?? []) {
-        const t = l.t + w.min; const cur = next.get(w.to);
-        if (!cur || cur.t > t) {
+      // correspondances à pied depuis les arrêts atteints à ce tour
+      for (const [sid, l] of [...cur]) for (const w of walkLinks.get(sid) ?? []) {
+        const t = l.t + w.min;
+        if (t < (tau.get(w.to) ?? Infinity) && t < bound) {
           const a = stopById.get(sid)!, b = stopById.get(w.to)!;
-          next.set(w.to, { t, rides: r, walk: l.walk + w.min, prev: { stop: sid, leg: { kind: 'walk', from: P(a), to: P(b), minutes: w.min, km: kmBetween([a.lat, a.lng], [b.lat, b.lng]), price: 0 } } });
+          cur.set(w.to, { t, rides: r, walk: l.walk + w.min, parent: l, line: undefined,
+            leg: { kind: 'walk', from: P(a), to: P(b), minutes: w.min, km: kmBetween([a.lat, a.lng], [b.lat, b.lng]), price: 0 } });
+          tau.set(w.to, t);
         }
       }
-      rounds.push(next);
-      for (const [k, v] of next) if (!best.has(k) || best.get(k)!.t > v.t) best.set(k, v);
-    }
-    // Reconstitution : meilleure arrivée pour chaque nombre de montées
-    for (let r = 1; r <= 3; r++) {
+      rounds.push(cur);
+      // trajets complets de ce tour
       const tops: { j: Journey; score: number }[] = [];
-      for (const e of ends) {
-        const l = rounds[r].get(e.s.id); if (!l) continue;
-        const last: Leg = mk(al, P(e.s), d, e.k);
-        const legs: Leg[] = [last];
-        let cur: string = e.s.id, lab: Label | undefined = l, round = r, guard = 0;
-        while (lab?.prev && guard++ < 20) {
-          legs.unshift(lab.prev.leg);
-          if (lab.prev.stop === '@o') break;
-          cur = lab.prev.stop;
-          if (lab.prev.leg.kind === 'ride') round--;
-          lab = rounds[Math.max(0, round)].get(cur) ?? best.get(cur);
-        }
-        if (legs[0].kind === 'ride' || (legs[0] as any).from !== o) continue;
+      for (const [sid, l] of cur) {
+        const e = endK.get(sid); if (!e) continue;
+        const legs: Leg[] = [mk(al, P(e.s), d, e.k)];
+        for (let x: Label | null = l, g = 0; x && g < 20; x = x.parent, g++) legs.unshift(x.leg);
         const j = finish(legs, fares, af === 'taxi' || al === 'taxi');
-        if (j.transfers + 1 !== r) continue;
-        const score = j.minutes + TRANSFER_PENALTY * j.transfers;
-        tops.push({ j, score });
+        if (j.walkMin > 35) continue;
+        tops.push({ j, score: j.minutes + TRANSFER_PENALTY * j.transfers + (j.walkMin > 15 ? (j.walkMin - 15) : 0) });
       }
-      tops.sort((a, b) => a.score - b.score).slice(0, 4).forEach((t) => results.push(t.j));
+      tops.sort((a, b) => a.score - b.score).slice(0, 4).forEach((t) => { results.push(t.j); bound = Math.min(bound, t.j.minutes + 25); });
+      if (!cur.size) break;
     }
   }
   // Taxi porte à porte
@@ -191,9 +217,10 @@ export function plan(o: Place, d: Place, net: { stops: NetStop[]; lineStops: Net
   const taxiDirect = uniq.find((j) => j.id === 'taxi');
   const taxiShare = (j: Journey) => j.legs.filter((l) => l.kind === 'taxi').reduce((s, l) => s + l.minutes, 0) / Math.max(1, j.minutes);
   // multimodal utile : le taxi ne fait que le premier / dernier kilomètre et reste nettement moins cher qu'un taxi direct
-  const multi = [...uniq].filter((j) => rides(j) && j.usesTaxi && taxiShare(j) <= 0.4 && (!taxiDirect || j.price <= taxiDirect.price * 0.7))
+  const multi = [...uniq].filter((j) => rides(j) && j.usesTaxi && taxiShare(j) <= 0.5 && (!taxiDirect || j.price <= taxiDirect.price * 0.75))
     .sort((a, b) => a.minutes - b.minutes)[0];
-  if (multi && (!fastest || multi.minutes <= fastest.minutes - 8 || fastest.walkMin > 15)) take(multi, ({ metro: 'Métro', navette: 'Navette' } as Record<string, string>)[(multi.legs.find((l) => l.kind === 'ride') as any)?.mode] ? `${({ metro: 'Métro', navette: 'Navette' } as Record<string, string>)[(multi.legs.find((l) => l.kind === 'ride') as any).mode]} + taxi` : 'Bus + taxi');
+  // taxi + transport en commun : proposé s'il fait gagner du temps, évite une longue marche, ou s'il n'y a rien d'autre
+  if (multi && (!fastest || multi.minutes <= fastest.minutes - 6 || (fastest.walkMin > 12 && multi.walkMin <= fastest.walkMin - 6 && multi.transfers <= fastest.transfers))) take(multi, ({ metro: 'Métro', navette: 'Navette' } as Record<string, string>)[(multi.legs.find((l) => l.kind === 'ride') as any)?.mode] ? `${({ metro: 'Métro', navette: 'Navette' } as Record<string, string>)[(multi.legs.find((l) => l.kind === 'ride') as any).mode]} + taxi` : 'Bus + taxi');
   const bm = [...uniq].filter((j) => rides(j) && hasBike(j) && !j.usesTaxi).sort((a, b) => a.minutes - b.minutes)[0];
   const RM: Record<string, string> = { metro: 'métro', navette: 'navette', bus: 'bus' };
   if (bm && (!fastest || bm.minutes <= fastest.minutes - 5)) take(bm, `Vélo + ${RM[(bm.legs.find((l) => l.kind === 'ride') as any).mode] ?? 'transport'}`);

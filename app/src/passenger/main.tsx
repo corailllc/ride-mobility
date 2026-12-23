@@ -26,7 +26,7 @@ function App() {
   const countries = useQuery((a) => a.select('countries')).data ?? [];
   // Villes avec un réseau urbain (les villes étapes desservies seulement par l'autocar restent dans « Voyager »)
   const cities = allCities?.filter((c) => !(c.launch_modes ?? []).length || (c.launch_modes ?? []).some((m: string) => ['bus', 'navette', 'metro', 'bike', 'tram'].includes(m)))
-    .map((c: any) => ({ ...c, currency_code: countries.find((k) => k.id === c.country_id)?.currency_code ?? 'XAF' }));
+    .map((c: any) => ({ ...c, currency_code: countries.find((k) => k.id === c.country_id)?.currency_code ?? 'XAF', iso: (countries.find((k) => k.id === c.country_id)?.iso_code ?? 'CG').toLowerCase() }));
   const city = cities?.find((c) => c.id === pick) ?? cities?.find((c) => c.id === profile?.city_id) ?? cities?.[0];
   setMoneyCurrency(city?.currency_code);
   const [pay, setPay] = useState<any | null>(null);
@@ -60,7 +60,7 @@ function Home({ city, cities, onCity, onTab, onPay }: { city: any; cities: any[]
   // Avant l'arrivée d'une compagnie, la carte montre les tracés de référence prêts
   const tpl = useQuery((a) => a.select('v_line_templates', { eq: { city_id: city.id, status: 'active' } }), [city.id]).data ?? [];
   const ts = useQuery((a) => a.select('v_line_template_stops', { order: 'seq' })).data ?? [];
-  const veh = useQuery((a) => a.select('vehicles', { eq: { status: 'in_service' } }), [], ['vehicles']).data ?? [];
+  const veh = useQuery((a) => a.select('vehicles', { eq: { status: 'in_service', city_id: city.id } }), [city.id], ['vehicles']).data ?? [];
   const ride = useQuery((a) => a.select('v_rides', { eq: { passenger_id: uid! }, order: 'requested_at', desc: true, limit: 1 }), [uid], ['ride_requests']);
   const [search, setSearch] = useState<{ mode?: string; to?: any } | null>(null);
   const me = useMe(city);
@@ -208,32 +208,34 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
   }, [choice.length, me]);
   const isTaxi = mode === 'taxi';
   // Taxi (comme Lyft) : rien n'est prérempli, le client choisit départ ET arrivée
-  const [from, setFrom] = useState<any>(isTaxi ? null : me && mode !== 'navette' ? 'me' : null);
+  const [from, setFrom] = useState<any>(isTaxi ? null : me ? 'me' : null);
   const [to, setTo] = useState<any>(isTaxi ? null : init.to ?? null);
-  const [field, setField] = useState<'from' | 'to' | null>(isTaxi ? 'from' : null);
+  const [field, setField] = useState<'from' | 'to' | null>(isTaxi ? 'from' : init.to ? (me ? null : 'from') : (me ? 'to' : 'from'));
   const [multi, setMulti] = useState(false);
   const [picking, setPicking] = useState<[number, number] | null>(null);
   const [geo, setGeo] = useState<any[]>([]);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
-  const base = isTaxi ? from : (from ?? near);
+  const base = from;
+  // la position GPS arrive après l'ouverture : elle devient le départ si rien n'est encore choisi
+  useEffect(() => { if (me && !isTaxi && from == null && field === 'from' && !q) { setFrom('me'); setField(to ? null : 'to'); } }, [!!me]);
   const origin: Place | null = from === 'me' && me ? { label: 'Ma position', lat: me[0], lng: me[1] }
     : base && base !== 'me' ? { label: base.name, lat: base.lat, lng: base.lng, stopId: base.id } : null;
   // Recherche d'adresses OpenStreetMap (Nominatim), limitée à la ville
   useEffect(() => {
-    if (!isTaxi || !field || q.trim().length < 3) { setGeo([]); return; }
+    if (!field || q.trim().length < 3) { setGeo([]); return; }
     const t = setTimeout(async () => {
       try {
         const d = 0.3;
-        const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=fr&countrycodes=cg&bounded=1'
-          + `&viewbox=${city.lng - d},${city.lat + d},${city.lng + d},${city.lat - d}&q=${encodeURIComponent(q.trim())}`;
+        const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=fr&bounded=1'
+          + `&countrycodes=${city.iso ?? 'cg'}&viewbox=${city.lng - d},${city.lat + d},${city.lng + d},${city.lat - d}&q=${encodeURIComponent(q.trim())}`;
         const js = await (await fetch(u)).json();
         setGeo((js ?? []).map((x: any) => { const parts = String(x.display_name).split(',').map((y: string) => y.trim());
           return { key: 'g' + x.place_id, name: x.name || parts[0], sub: parts.slice(1, 3).join(', '), lat: +x.lat, lng: +x.lon }; }));
       } catch { setGeo([]); }
     }, 450);
     return () => clearTimeout(t);
-  }, [q, field, isTaxi]);
+  }, [q, field, city.id]);
   const labelOf = (v: any) => v === 'me' ? 'Ma position' : v?.name ?? '';
   const choose = (v: any) => {
     if (field === 'from') { setFrom(v); setField(to ? null : 'to'); } else { setTo(v); setField(from ? null : 'from'); }
@@ -365,21 +367,21 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
   return (
     <div className="sheet" role="dialog" aria-label="Itinéraire">
       <header className="sheet-head"><button className="round" onClick={onClose} aria-label="Retour">←</button><h2>{title}</h2></header>
-      {isTaxi ? (<>
+      {(<>
         <div className="route-box">
           <button className={'rb-row' + (field === 'from' ? ' on' : '')} onClick={() => { setField('from'); setQ(''); setPicking(null); }}>
-            <i className="rb-dot o" /><span className={from ? '' : 'ph'}>{from ? labelOf(from) : 'Lieu de prise en charge'}</span></button>
+            <i className="rb-dot o" /><span className={from ? '' : 'ph'}>{from ? labelOf(from) : isTaxi ? 'Lieu de prise en charge' : 'Départ'}</span></button>
           <button className={'rb-row' + (field === 'to' ? ' on' : '')} onClick={() => { setField('to'); setQ(''); setPicking(null); }}>
             <i className="rb-dot d" /><span className={to ? '' : 'ph'}>{to ? labelOf(to) : 'Où allez-vous ?'}</span></button>
           {from && to && <button className="rb-swap" onClick={swap} aria-label="Inverser départ et arrivée">⇅</button>}
         </div>
         {field && !picking && <>
-          <div className="fld"><small>{field === 'from' ? 'Prise en charge' : 'Destination'}</small>
+          <div className="fld"><small>{field === 'from' ? (isTaxi ? 'Prise en charge' : 'Départ') : 'Destination'}</small>
             <input key={field} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Adresse, quartier, arrêt, hôpital…" /></div>
           <div className="results">
             {me && !q && (field === 'from' ? to !== 'me' : from !== 'me') && <button className="res" onClick={() => choose('me')}><b>📍 Ma position</b><small>Position GPS actuelle</small></button>}
             {!q && <button className="res" onClick={() => setPicking(me ?? [city.lat, city.lng])}><b>🗺 Choisir sur la carte</b><small>Touchez la carte pour placer le point</small></button>}
-            {stops.filter((x) => x.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, q ? 12 : 6).map((x) => (
+            {(isTaxi ? stops : choice).filter((x) => x.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, q ? 12 : 6).map((x) => (
               <button key={x.id} className="res" onClick={() => choose(x)}><b>{x.name}</b><small>{x.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></button>))}
             {geo.length > 0 && <small className="muted res-h">Adresses · OpenStreetMap</small>}
             {geo.map((g) => <button key={g.key} className="res" onClick={() => choose(g)}><b>{g.name}</b><small>{g.sub}</small></button>)}
@@ -395,33 +397,13 @@ function Search({ city, stops, me, init, onClose, onPay, onTab, reloadRide }: {
             <button className="cta" onClick={confirmPin}>Confirmer ce point</button></div>
         </>}
         {!field && from && to && <>
-          <div className="seg" role="tablist">
+          {isTaxi && <div className="seg" role="tablist">
             <button className={!multi ? 'on' : ''} onClick={() => setMulti(false)}>🚕 Taxi direct</button>
             <button className={multi ? 'on' : ''} onClick={() => setMulti(true)}>🔀 Multimodal</button>
-          </div>
-          {multi && <p className="muted"><small>Combinez taxi, bus et navette : par exemple un taxi jusqu’au bon arrêt, puis le réseau. Le billet bus reste valable {fares.window} min.</small></p>}
+          </div>}
+          {isTaxi && multi && <p className="muted"><small>Combinez taxi, bus et navette : par exemple un taxi jusqu’au bon arrêt, puis le réseau. Le billet bus reste valable {fares.window} min.</small></p>}
           {resultsView}
         </>}
-      </>) : (<>
-      <div className="fld"><small>Départ</small>
-        <select value={from === 'me' ? 'me' : (from ?? near)?.id ?? ''} onChange={(e) => setFrom(e.target.value === 'me' ? 'me' : choice.find((s) => s.id === e.target.value))}>
-          {me && mode !== 'navette' && <option value="me">📍 Ma position</option>}
-          {choice.map((s) => <option key={s.id} value={s.id}>{s.id === near?.id ? `${s.name} (le plus proche)` : s.name}</option>)}
-        </select></div>
-      {!to ? (
-        <>
-          <div className="fld"><small>{mode === 'navette' ? 'Gare d’arrivée' : mode === 'metro' ? 'Station d’arrivée' : 'Destination'}</small><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={mode === 'navette' ? 'Gare, embarcadère…' : 'Arrêt, quartier, hôpital, gare…'} /></div>
-          {mode === 'navette' && <p className="muted"><small>{choice.length} gares desservies par la navette fluviale.</small></p>}
-          <div className="results">{list.map((s) => (
-            <button key={s.id} className="res" onClick={() => setTo(s)}><b>{s.name}</b><small>{s.modes?.map((m: string) => MODE_LABEL[m]).join(' · ')}</small></button>))}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="fld"><small>Destination</small><div className="row between"><b>{to.name}</b><button className="link" onClick={() => setTo(null)}>Changer</button></div></div>
-          {resultsView}
-        </>
-      )}
       </>)}
     </div>
   );

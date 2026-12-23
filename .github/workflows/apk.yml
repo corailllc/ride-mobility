@@ -34,6 +34,14 @@ jobs:
           npm i --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           npx cap add android
           npx cap sync android
+      - name: Signature fixe et numéro de version croissant
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore; echo "Signature fixe (secret ANDROID_DEBUG_KEYSTORE)"; else echo "::warning::Secret ANDROID_DEBUG_KEYSTORE absent : clé de signature aléatoire, désinstaller l'ancienne app avant d'installer"; fi
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
       - name: Compiler l'APK
         working-directory: app/android
         run: ./gradlew assembleDebug --no-daemon
