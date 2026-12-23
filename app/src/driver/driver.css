@@ -54,3 +54,18 @@
 .flight.landed { background: #e6f4e7; }
 .flight.delayed, .flight.cancelled { background: #fdf0e6; }
 .flight small { color: #4a5560; }
+.earn-box { margin-top: 22px; display: grid; gap: 10px; }
+.earn-box h2 { margin: 6px 0 0; font-size: 20px; }
+.earn-box h3 { margin: 10px 0 0; font-size: 15px; opacity: .85; }
+.card.earn.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.card.earn.three b { font-size: 17px; }
+.drv-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: rgba(255,255,255,.08); border-radius: 12px; padding: 4px; }
+.drv-seg button { border: 0; background: transparent; color: inherit; padding: 10px 4px; border-radius: 9px; font-weight: 700; font-size: 13px; }
+.drv-seg button.on { background: #3f9446; color: #fff; }
+.wallet { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.06); }
+.wallet.ok { background: rgba(63,148,70,.18); }
+.row-inp { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.row-inp input { padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.2); color: inherit; font-size: 15px; }
+.po-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 14px; }
+.po-row small { grid-column: 1 / -1; opacity: .7; }
+.po-row .po-sent { color: #7ccf84; opacity: 1; } .po-row .po-on_hold, .po-row .po-failed { color: #f0b35b; opacity: 1; }

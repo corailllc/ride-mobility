@@ -293,6 +293,27 @@ ok((await q(`select count(*)::int n from lines where city_id = $1 and mode = 'bu
   ok(v.flight_status === 'landed' && /atterri/.test(v.driver_notice) && v.pickup_at, 'vol atterri : avis au chauffeur et heure de prise en charge');
   let refused = false; try { await as(pax, () => q(`select set_flight_status($1, 'cancelled')`, [r.id])); } catch { refused = true; }
   ok(refused, 'un voyageur ne peut pas modifier l’état du vol'); }
+// Rémunération des chauffeurs
+{ const D = (await q(`select id from drivers where 'taxi' = any (modes) order by id limit 1`))[0].id; // un chauffeur de taxi
+  const ride = (await as(pax, () => q(`select * from request_ride($1, 'taxi', 'Poto-Poto', -4.2589, 15.2836, 'CHU', -4.2766, 15.2662)`, [BZV])))[0];
+  await q(`update ride_requests set status = 'accepted', driver_id = $2 where id = $1`, [ride.id, D]);
+  await q(`update ride_requests set status = 'completed' where id = $1`, [ride.id]);
+  const e = (await q(`select * from driver_earnings where ride_id = $1`, [ride.id]))[0];
+  ok(e && Number(e.platform_fee) > 0 && Number(e.platform_fee) / Number(e.gross) <= 0.33 && Number(e.platform_fee) / Number(e.gross) > 0.28, `course taxi ${e?.gross} FCFA : commission ${e?.platform_fee}, chauffeur ${e?.net}`);
+  await as(D, () => q(`select set_my_payout_frequency('per_ride')`));
+  const po = (await q(`select * from driver_payouts where driver_id = $1 order by created_at desc limit 1`, [D]))[0];
+  ok(po && po.status === 'on_hold', 'à la course sans compte Corail Pay : virement en attente du compte');
+  let bad = false; try { await as(D, () => q(`select link_my_corail_pay('CI 123 45 6789')`)); } catch { bad = true; }
+  ok(bad, 'compte Corail Pay d’un autre pays refusé');
+  await as(D, () => q(`select link_my_corail_pay('cg123456789')`));
+  const po2 = (await q(`select status, account from driver_payouts where id = $1`, [po.id]))[0];
+  ok(po2.status === 'pending' && po2.account === 'CG 123 45 6789', `compte relié : virement prêt vers ${po2.account}`);
+  const bus = (await q(`select a.id from assignments a join vehicles v on v.id = a.vehicle_id where v.mode = 'bus' and a.status <> 'completed' limit 1`))[0];
+  await q(`update assignments set status = 'in_progress', started_at = now() - interval '8 hours' where id = $1`, [bus.id]);
+  await q(`update assignments set status = 'completed', ended_at = now() where id = $1`, [bus.id]);
+  const s2 = (await q(`select net from driver_earnings where assignment_id = $1`, [bus.id]))[0];
+  ok(s2 && Number(s2.net) === 12000, `service de bus de 8 h : ${s2?.net} FCFA`);
+  ok((await q(`select run_driver_payouts('weekly') n`))[0].n >= 1, 'virements de la semaine générés'); }
 const ABJ = '00000000-0000-0000-0000-00000000b0a1';
 const abl = await q(`select mode::text m, count(*)::int n from lines where city_id = $1 and company_id = '00000000-0000-0000-0000-00000000a0e1' group by 1 order by 1`, [ABJ]);
 const nb = Object.fromEntries(abl.map((r) => [r.m, r.n]));

@@ -15,7 +15,8 @@ function App() {
   const asg = useQuery((a) => a.select('v_assignments', { eq: { driver_id: uid! }, gte: { ends_at: since.toISOString() }, order: 'starts_at' }), [uid], ['assignments']);
   const [openId, setOpenId] = useState<string | null>(null);
   const live = (asg.data ?? []).find((a) => a.status === 'in_progress');
-  const current = (asg.data ?? []).find((a) => a.id === (openId ?? live?.id));
+  // « ← Services » ramène à la liste (et aux gains) même pendant un service en cours
+  const current = openId === 'list' ? undefined : (asg.data ?? []).find((a) => a.id === (openId ?? live?.id));
   const mode = current?.vehicle_mode ?? me?.modes?.[0] ?? 'bus';
   // Devise de la ville du véhicule (FCFA au Congo et en Côte d'Ivoire, dollar dans la région DMV)
   const cityId = current?.city_id ?? asg.data?.[0]?.city_id;
@@ -30,7 +31,7 @@ function App() {
         <button className="link light" onClick={() => api.signOut()}>Quitter</button>
       </header>
       {!current ? <Services rows={asg.data} onOpen={setOpenId} reload={asg.reload} />
-        : <Service a={current} onBack={() => { setOpenId(null); asg.reload(); }} reload={asg.reload} />}
+        : <Service a={current} onBack={() => { setOpenId('list'); asg.reload(); }} reload={asg.reload} />}
     </div>
   );
 }
@@ -52,7 +53,72 @@ function Services({ rows, onOpen, reload }: { rows: any[] | null; onOpen: (id: s
           {a.status === 'planned' && <button className="big-btn" onClick={() => start(a)}>Prendre le service</button>}
           {a.status === 'in_progress' && <button className="big-btn" onClick={() => onOpen(a.id)}>Reprendre</button>}
         </article>))}
+      <Earnings />
     </main>
+  );
+}
+
+const FREQ: Record<string, string> = { per_ride: 'À la course', weekly: 'Chaque semaine', monthly: 'Chaque mois' };
+const FREQ_HELP: Record<string, string> = {
+  per_ride: 'Viré sur votre compte Corail Pay après chaque course ou chaque service.',
+  weekly: 'Viré chaque lundi pour la semaine écoulée.',
+  monthly: 'Viré le 1er de chaque mois pour le mois écoulé.' };
+const PO_STATUS: Record<string, string> = { pending: 'En cours d’envoi', sent: 'Viré', failed: 'Échec, sera renvoyé', on_hold: 'En attente de votre compte' };
+
+// Gains et paiement du chauffeur (comme Lyft) : solde, choix du rythme de paiement, compte Corail Pay
+function Earnings() {
+  const { api, uid } = useApp();
+  const act = useAction();
+  const me = useQuery((a) => a.select('drivers', { eq: { id: uid! } }), [uid], ['drivers']);
+  const earn = useQuery((a) => a.select('driver_earnings', { eq: { driver_id: uid! }, order: 'earned_at', desc: true, limit: 40 }), [uid], ['driver_earnings']);
+  const pays = useQuery((a) => a.select('driver_payouts', { eq: { driver_id: uid! }, order: 'created_at', desc: true, limit: 10 }), [uid], ['driver_payouts']);
+  const [acc, setAcc] = useState('');
+  const d = me.data?.[0];
+  if (!d) return null;
+  const rows = earn.data ?? [];
+  const since = (days: number) => Date.now() - days * 864e5;
+  const sum = (f: (e: any) => boolean, k = 'net') => rows.filter(f).reduce((t, e) => t + Number(e[k]), 0);
+  const unpaid = sum((e) => !e.payout_id);
+  const reload = () => { me.reload(); earn.reload(); pays.reload(); };
+  const iso = d.wallet_country ?? 'CG';
+  return (
+    <section className="earn-box">
+      <h2>Mes gains</h2>
+      <div className="card earn three">
+        <div><small>Aujourd’hui</small><b>{money(sum((e) => new Date(e.earned_at).toDateString() === new Date().toDateString()))}</b></div>
+        <div><small>7 derniers jours</small><b>{money(sum((e) => +new Date(e.earned_at) > since(7)))}</b></div>
+        <div><small>À recevoir</small><b>{money(unpaid)}</b></div>
+      </div>
+      {sum(() => true, 'platform_fee') > 0 && <p className="muted"><small>Sur vos courses, la plateforme retient une commission (33 % en taxi) ; les péages vous sont reversés en totalité.</small></p>}
+
+      <h3>Être payé</h3>
+      <div className="seg drv-seg">{Object.keys(FREQ).map((f) => (
+        <button key={f} className={d.payout_frequency === f ? 'on' : ''}
+          onClick={async () => { await act(() => api.rpc('set_my_payout_frequency', { p_frequency: f }), 'Rythme de paiement : ' + FREQ[f].toLowerCase()); reload(); }}>{FREQ[f]}</button>))}</div>
+      <p className="muted"><small>{FREQ_HELP[d.payout_frequency]}</small></p>
+
+      <h3>Mon compte Corail Pay</h3>
+      {d.wallet_status === 'active'
+        ? <p className="wallet ok">✓ Paiements versés sur le compte <b>{d.corail_pay_account}</b></p>
+        : <div className="wallet">
+            <p>{d.wallet_status === 'requested'
+              ? 'Ouverture de votre compte demandée. Terminez l’inscription sur Corail Pay, puis saisissez votre numéro de compte ici.'
+              : 'Pour recevoir vos gains, reliez votre compte Corail Pay. Vous n’en avez pas ? Ouvrez-le en quelques minutes : il est créé dans votre pays.'}</p>
+            <div className="row-inp"><input value={acc} onChange={(e) => setAcc(e.target.value)} placeholder={`${iso} 123 45 6789`} aria-label="Numéro de compte Corail Pay" autoCapitalize="characters" />
+              <button className="btn primary" onClick={async () => { if (await act(() => api.rpc('link_my_corail_pay', { p_account: acc }), 'Compte Corail Pay relié')) { setAcc(''); reload(); } }}>Relier</button></div>
+            {d.wallet_status !== 'requested' && <button className="btn" onClick={async () => {
+              if (await act(() => api.rpc('request_my_corail_pay'), 'Demande envoyée : terminez l’inscription sur Corail Pay')) {
+                window.open(`https://app.corail-pay.com/client/?inscription=chauffeur&pays=${iso}`, '_blank', 'noopener'); reload(); } }}>Ouvrir un compte Corail Pay</button>}
+          </div>}
+
+      {(pays.data ?? []).length > 0 && <><h3>Virements</h3>
+        {(pays.data ?? []).map((p) => <div key={p.id} className="po-row"><span>{new Date(p.created_at).toLocaleDateString('fr-FR')} · {FREQ[p.frequency] ?? p.frequency}</span>
+          <b>{money(p.amount, p.currency)}</b><small className={'po-' + p.status}>{PO_STATUS[p.status] ?? p.status}</small></div>)}</>}
+
+      {rows.length > 0 && <><h3>Détail</h3>
+        {rows.slice(0, 12).map((e) => <div key={e.id} className="po-row"><span>{e.kind === 'ride' ? '🚕' : '🚌'} {e.label}</span>
+          <b>{money(e.net, e.currency)}</b><small>{Number(e.platform_fee) ? `brut ${money(e.gross, e.currency)} · commission ${money(e.platform_fee, e.currency)}` : time(e.earned_at)}</small></div>)}</>}
+    </section>
   );
 }
 

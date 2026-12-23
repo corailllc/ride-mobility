@@ -16,6 +16,7 @@ const NAV: NavItem[] = [
   { id: 'dispatching', label: 'Dispatching', icon: '⇆', group: 'Exploitation' },
   { id: 'flotte', label: 'Flotte', icon: '🚌', group: 'Exploitation' },
   { id: 'chauffeurs', label: 'Chauffeurs', icon: '🧑‍✈️', group: 'Exploitation' },
+  { id: 'paie', label: 'Paie des chauffeurs', icon: '💸', group: 'Exploitation' },
   { id: 'equipe', label: 'Équipe', icon: '👥', group: 'Exploitation' },
   { id: 'equipements', label: 'Équipements', icon: '📟', group: 'Exploitation' },
   { id: 'partenaires', label: 'Partenaires et bornes', icon: '🏨', group: 'Exploitation' },
@@ -37,7 +38,7 @@ function App() {
   const [[page = 'tableau']] = useRoute();
   const { profile } = useApp();
   const P: Record<string, () => JSX.Element> = {
-    tableau: Dashboard, dispatching: Dispatching, flotte: Fleet, chauffeurs: Drivers, equipe: Team, villes: Cities,
+    tableau: Dashboard, dispatching: Dispatching, flotte: Fleet, chauffeurs: Drivers, paie: DriverPay, equipe: Team, villes: Cities,
     lignes: Lines, arrets: Stops, tarifs: Fares, abonnements: Passes, recettes: Revenue,
     equipements: Devices, partenaires: Partners, stations: Stations, 'grandes-lignes': Intercity, regie: Ads,
     marketing: Marketing, facturation: Billing, comptabilite: Accounting,
@@ -151,6 +152,53 @@ function Fleet() {
       { key: 'model', label: 'Modèle' }, { key: 'energy', label: 'Énergie', type: 'select', options: enumOpts(ENERGY_LABEL) },
       { key: 'capacity', label: 'Places', type: 'number' }, { key: 'battery_pct', label: 'Batterie (%)', type: 'number' },
       { key: 'status', label: 'Statut', type: 'select', options: enumOpts(STATUS_LABEL, ['available', 'in_service', 'maintenance', 'out_of_service']) }]} />;
+}
+
+const FREQ_L: Record<string, string> = { per_ride: 'À la course', weekly: 'Hebdomadaire', monthly: 'Mensuelle' };
+const PO_L: Record<string, string> = { pending: 'À virer', sent: 'Viré', failed: 'Échec', on_hold: 'Compte manquant' };
+// Paie des chauffeurs (logique Lyft) : gains, commission, rythme choisi par le chauffeur, virements Corail Pay
+function DriverPay() {
+  const { api } = useApp();
+  const act = useAction();
+  const { cid, isAdmin } = useCompany();
+  const pay = useQuery((a) => a.select('v_driver_pay', { eq: { company_id: cid }, order: 'full_name' }), [cid], ['drivers', 'driver_earnings', 'driver_payouts']);
+  const pos = useQuery((a) => a.select('driver_payouts', { eq: { company_id: cid }, order: 'created_at', desc: true, limit: 50 }), [cid], ['driver_payouts']);
+  const rows = pay.data ?? [];
+  const cur = rows[0]?.currency;
+  const names = Object.fromEntries(rows.map((r: any) => [r.driver_id, r.full_name]));
+  const tot = (k: string) => rows.reduce((t: number, r: any) => t + Number(r[k] ?? 0), 0);
+  const reload = () => { pay.reload(); pos.reload(); };
+  const run = async (f: string) => { const n = await act(() => api.rpc('run_driver_payouts', { p_frequency: f }), 'Virements préparés'); reload(); return n; };
+  return (<>
+    <header className="page-head"><div><h1>Paie des chauffeurs</h1>
+      <p className="muted">Comme sur Lyft : en taxi, le chauffeur touche le prix de la course moins la commission de la plateforme (33 %), péages reversés en totalité ; en bus, navette, métro et autocar, il est payé à l’heure de service. Chaque chauffeur choisit d’être payé à la course, chaque semaine ou chaque mois, sur son compte Corail Pay.</p></div>
+      {isAdmin && <div className="row"><button className="btn" onClick={() => run('weekly')}>Préparer les virements hebdomadaires</button>
+        <button className="btn" onClick={() => run('monthly')}>Préparer les virements mensuels</button></div>}
+    </header>
+    <div className="stats">
+      <Stat label="Gains chauffeurs ce mois" value={money(tot('month_net'), cur)} />
+      <Stat label="Commission plateforme ce mois" value={money(tot('month_fees'), cur)} />
+      <Stat label="Solde à virer" value={money(tot('balance'), cur)} />
+      <Stat label="Comptes Corail Pay reliés" value={`${rows.filter((r: any) => r.wallet_status === 'active').length} / ${rows.length}`} />
+    </div>
+    <h2>Chauffeurs</h2>
+    <Table rows={pay.data} cols={[
+      { key: 'full_name', label: 'Chauffeur' }, { key: 'modes', label: 'Métier', render: (r: any) => (r.modes ?? []).map((m: string) => MODE_LABEL[m]).join(', ') },
+      { key: 'payout_frequency', label: 'Paiement', render: (r: any) => FREQ_L[r.payout_frequency] },
+      { key: 'corail_pay_account', label: 'Compte Corail Pay', render: (r: any) => r.wallet_status === 'active' ? r.corail_pay_account : r.wallet_status === 'requested' ? 'Ouverture demandée' : '—' },
+      { key: 'month_net', label: 'Gains du mois', render: (r: any) => money(r.month_net, r.currency) },
+      { key: 'balance', label: 'À virer', render: (r: any) => money(r.balance, r.currency) },
+      { key: 'last_paid_at', label: 'Dernier virement', render: (r: any) => r.last_paid_at ? dateTime(r.last_paid_at) : '—' }]} empty="Aucun chauffeur" />
+    <h2>Virements</h2>
+    <Table rows={pos.data} cols={[
+      { key: 'created_at', label: 'Préparé le', render: (r: any) => dateTime(r.created_at) }, { key: 'driver_id', label: 'Chauffeur', render: (r: any) => names[r.driver_id] ?? '—' },
+      { key: 'frequency', label: 'Rythme', render: (r: any) => FREQ_L[r.frequency] ?? r.frequency }, { key: 'amount', label: 'Montant', render: (r: any) => money(r.amount, r.currency) },
+      { key: 'account', label: 'Compte', render: (r: any) => r.account ?? '—' },
+      { key: 'status', label: 'État', render: (r: any) => <span className={'po po-' + r.status}>{PO_L[r.status] ?? r.status}</span> },
+      { key: 'id', label: '', render: (r: any) => isAdmin && r.status === 'pending' ? <button className="btn sm" onClick={async () => { await act(() => api.rpc('mark_payout', { p_payout: r.id, p_status: 'sent', p_ref: 'MANUEL-' + Date.now().toString(36).toUpperCase() }), 'Virement marqué comme envoyé'); reload(); }}>Marquer viré</button> : null }]}
+      empty="Aucun virement pour l’instant" />
+    <p className="muted"><small>Les virements « à la course » partent automatiquement. L’envoi vers Corail Pay se fait par la fonction serveur de virement dès que l’API de transfert Corail Pay est activée ; en attendant, la trésorerie peut marquer un virement comme envoyé.</small></p>
+  </>);
 }
 
 function Drivers() {
