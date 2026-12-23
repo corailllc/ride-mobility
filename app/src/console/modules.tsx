@@ -49,6 +49,11 @@ export function OpsRoom() {
   const ls = useQuery((a) => a.select('v_line_stops', { order: 'seq' })).data ?? [];
   const [clock, setClock] = useState(new Date());
   useEffect(() => { const t = setInterval(() => setClock(new Date()), 1000); return () => clearInterval(t); }, []);
+  // Ligne affichée seule sur le mur d'écrans (tracé, arrêts, véhicules, perturbations)
+  const [lineId, setLineId] = useState<string>(() => { try { return localStorage.getItem('ride-ops-line') ?? ''; } catch { return ''; } });
+  const pickLine = (id: string) => { setLineId(id); try { localStorage.setItem('ride-ops-line', id); } catch { /* navigateur privé */ } };
+  const line = lines.find((l) => l.id === lineId);
+  const lstops = line ? ls.filter((s) => s.line_id === line.id) : [];
   const full = () => document.documentElement.requestFullscreen?.();
   const waiting = rides.filter((r) => r.status === 'requested');
   const active = rides.filter((r) => ['accepted', 'arrived', 'in_progress'].includes(r.status));
@@ -72,11 +77,21 @@ export function OpsRoom() {
         <a className="btn sm" href="#/tableau">Quitter</a>
       </header>
       <div className="ops-map">
-        {c && <MapView key={c.id} center={[c.lat, c.lng]} zoom={13} height="100%" fit
-          lines={lines.map((l) => ({ id: l.id, color: l.color, label: 'Ligne ' + l.code, points: ls.filter((s) => s.line_id === l.id).map((s) => [s.lat, s.lng] as [number, number]) }))}
-          points={[...livePoints(inCity), ...waiting.filter((r) => !c || r.city_id === c.id).map((r) => ({ id: r.id, lat: r.pickup_lat, lng: r.pickup_lng, kind: 'pin' as const, color: '#c0392b', label: 'Client en attente · ' + r.pickup_label }))]} />}
+        {lines.length > 0 && <div className="ops-lines" role="tablist" aria-label="Ligne affichée">
+          <button className={!line ? 'on' : ''} onClick={() => pickLine('')}>Toutes</button>
+          {[...lines].sort((a, b) => String(a.code).localeCompare(String(b.code), 'fr', { numeric: true })).map((l) => (
+            <button key={l.id} className={line?.id === l.id ? 'on' : ''} style={{ ['--c' as any]: l.color }} onClick={() => pickLine(l.id)} title={l.name}>{l.code}</button>))}
+        </div>}
+        {c && <MapView key={c.id + (line?.id ?? '')} center={[c.lat, c.lng]} zoom={13} height="100%" fit fitKey={line?.id ?? 'all'}
+          fitTo={line ? lstops.map((s) => [s.lat, s.lng] as [number, number]) : undefined}
+          lines={(line ? [line] : lines).map((l) => ({ id: l.id, color: l.color, weight: line ? 8 : undefined, label: 'Ligne ' + l.code, points: ls.filter((s) => s.line_id === l.id).map((s) => [s.lat, s.lng] as [number, number]) }))}
+          points={line
+            ? [...lstops.map((s) => ({ id: 's' + s.stop_id, lat: s.lat, lng: s.lng, kind: (s.is_hub ? 'hub' : 'stop') as any, color: line.color, label: s.stop_name })),
+               ...livePoints(inCity.filter((v) => v.line_id === line.id))]
+            : [...livePoints(inCity), ...waiting.filter((r) => !c || r.city_id === c.id).map((r) => ({ id: r.id, lat: r.pickup_lat, lng: r.pickup_lng, kind: 'pin' as const, color: '#c0392b', label: 'Client en attente · ' + r.pickup_label }))]} />}
       </div>
       <aside className="ops-side">
+        {line && <OpsLine line={line} stops={lstops} veh={inCity.filter((v) => v.line_id === line.id && v.status === 'in_service')} dis={dis.filter((d) => d.line_id === line.id && (!d.ends_at || new Date(d.ends_at) > new Date()))} onClose={() => pickLine('')} />}
         <div className="ops-card"><h2>Flotte en service</h2>
           {inCity.filter((v) => v.status === 'in_service').map((v) => (
             <div className="ops-row" key={v.id}><span><b style={{ color: liveColor(v) }}>{v.call_sign ?? '—'}</b> {v.fleet_number}</span>
@@ -98,6 +113,34 @@ export function OpsRoom() {
           {!offline.length && <small>Tous les équipements répondent</small>}
         </div>
       </aside>
+    </div>
+  );
+}
+
+// Ligne suivie en salle de contrôle : fiche, thermomètre vertical avec la position de chaque véhicule
+function OpsLine({ line, stops, veh, dis, onClose }: { line: any; stops: any[]; veh: any[]; dis: any[]; onClose: () => void }) {
+  const near = (v: any) => {
+    let best = -1, bd = Infinity;
+    stops.forEach((s, i) => { const d = (s.lat - v.last_lat) ** 2 + ((s.lng - v.last_lng) * Math.cos(s.lat * Math.PI / 180)) ** 2; if (d < bd) { bd = d; best = i; } });
+    return best;
+  };
+  const at = new Map<number, any[]>();
+  veh.filter((v) => v.last_lat).forEach((v) => { const i = near(v); at.set(i, [...(at.get(i) ?? []), v]); });
+  return (
+    <div className="ops-card ops-line" style={{ ['--c' as any]: line.color }}>
+      <div className="ops-line-head"><span className="pill" style={{ background: line.color }}>{line.code}</span>
+        <div><b>{line.name}</b><small>{stops.length} arrêts · {line.length_km ? Number(line.length_km).toFixed(1) + ' km' : ''}{line.duration_min ? ' · ' + line.duration_min + ' min' : ''}{line.headway_peak_min ? ' · toutes les ' + line.headway_peak_min + ' min en pointe' : ''}</small></div>
+        <button className="btn sm" onClick={onClose} aria-label="Afficher toutes les lignes">✕</button></div>
+      <div className="ops-line-kpi"><div><b>{veh.length}</b><small>Véhicules en ligne</small></div>
+        <div><b>{veh.reduce((t, v) => t + Number(v.passengers ?? 0), 0)}</b><small>Voyageurs à bord</small></div>
+        <div><b className={dis.length ? 'warn' : ''}>{dis.length ? dis.length : 'OK'}</b><small>Perturbations</small></div></div>
+      {dis.map((d) => <div className="ops-row" key={d.id}><span>{d.title}</span><Badge v={d.severity} /></div>)}
+      <ol className="ops-thermo">{stops.map((s, i) => (
+        <li key={s.stop_id + '-' + i} className={s.is_hub ? 'hub' : ''}>
+          <i /><span>{s.stop_name}</span><small>{s.minutes != null ? '+' + s.minutes + ' min' : ''}</small>
+          {(at.get(i) ?? []).map((v) => <em key={v.id} title={v.driver_name ?? ''}>{v.call_sign ?? v.fleet_number}{v.passengers ? ' · ' + v.passengers : ''}</em>)}
+        </li>))}</ol>
+      {!veh.length && <small>Aucun véhicule en service sur cette ligne.</small>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // Écran d'information voyageurs en station (AVI), à la manière des écrans RATP :
 // prochains passages par ligne et direction, thermomètre de la ligne, info trafic.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../devices/devices.css';
 import './avi.css';
@@ -56,15 +56,22 @@ function Board() {
 // Prochains passages : si toutes les lignes ne tiennent pas à l'écran, elles défilent par pages
 // (8 s chacune, indicateur 1/3) ; le thermomètre suit la ligne affichée, avec tous les arrêts lisibles.
 function AviRows({ b }: { b: any }) {
-  const rows: { d: any; dir: string; k: number }[] = b.departures.flatMap((d: any) => d.directions.map((dir: string, k: number) => ({ d, dir, k })));
+  // Une rangée par ligne, ses deux directions l'une sous l'autre (comme les écrans RATP)
+  const rows: any[] = b.departures;
   const box = useRef<HTMLDivElement>(null);
   const [per, setPer] = useState(4);
   const [page, setPage] = useState(0);
+  // Nombre de lignes par page : estimation selon la hauteur, puis ajustée sur la mise en page réelle
+  // (une direction peut tenir sur deux lignes) pour que rien ne soit coupé
   useEffect(() => {
     const el = box.current; if (!el) return;
-    const fit = () => { const h = el.clientHeight; const rowH = Math.max(64, Math.min(110, window.innerHeight * 0.11)); setPer(Math.max(1, Math.floor((h + 10) / (rowH + 10)))); };
+    const fit = () => { const rowH = Math.max(96, Math.min(150, window.innerHeight * 0.15)); setPer(Math.max(1, Math.floor((el.clientHeight + 10) / (rowH + 10)))); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    const el = box.current; const pg = el?.firstElementChild as HTMLElement | null;
+    if (el && pg && per > 1 && pg.offsetHeight > el.clientHeight - 12) setPer((n) => n - 1);
+  });
   const pages = Math.max(1, Math.ceil(rows.length / per));
   useEffect(() => { if (pages < 2) { setPage(0); return; } const t = setInterval(() => setPage((p) => (p + 1) % pages), 8000); return () => clearInterval(t); }, [pages]);
   const shown = rows.slice((page % pages) * per, (page % pages) * per + per);
@@ -72,23 +79,28 @@ function AviRows({ b }: { b: any }) {
   return (
     <main className="avi-main">
       <div className="avi-rows" ref={box}>
+        <div className={"avi-page" + (pages > 1 ? " anim" : "")} key={page % pages}>
         {!rows.length && <p className="avi-none">Aucune ligne en service à cette station.</p>}
-        {shown.map(({ d, dir, k }) => (
-          <div className="avi-row" key={d.line_id + k}>
+        {shown.map((d: any) => (
+          <div className="avi-row" key={d.line_id}>
             <span className="avi-line" style={{ background: d.color }}>{d.code}</span>
-            <div className="avi-dir"><small>Direction</small><b title={dir}>{dir}</b></div>
-            <div className="avi-times">
-              {!d.in_service ? <span className="avi-off">Service terminé</span>
-                : d.live?.length ? d.live.slice(0, 2).map((m: number, j: number) => <span key={j} className="avi-min">{m <= 1 ? 'À l’approche' : <>{m}<small>min</small></>}</span>)
-                : <span className="avi-freq">Toutes les {d.headway_min} min</span>}
-            </div>
+            <div className="avi-dirs">{[...new Set<string>(d.directions)].map((dir: string, k: number) => (
+              <div className="avi-dirl" key={k}>
+                <b title={dir}><small>vers</small> {dir}</b>
+                <div className="avi-times">
+                  {!d.in_service ? <span className="avi-off">Service terminé</span>
+                    : d.live?.length ? d.live.slice(0, 2).map((m: number, j: number) => <span key={j} className="avi-min">{m <= 1 ? 'À l’approche' : <>{m}<small>min</small></>}</span>)
+                    : <span className="avi-freq">Toutes les {d.headway_min} min</span>}
+                </div>
+              </div>))}</div>
           </div>))}
+        </div>
       </div>
       {pages > 1 && <div className="avi-pages" aria-label={`Page ${page % pages + 1} sur ${pages}`}>
         {Array.from({ length: pages }, (_, i) => <i key={i} className={i === page % pages ? 'on' : ''} />)}<span>{page % pages + 1}/{pages}</span></div>}
       {tl?.stops?.length > 0 && <div className="avi-thermo-wrap">
         <span className="avi-line sm" style={{ background: tl.color }}>{tl.code}</span>
-        <div className="avi-thermo" style={{ ['--n' as any]: tl.stops.length }}>
+        <div className="avi-thermo" style={{ ['--n' as any]: tl.stops.length, ['--l' as any]: tl.stops.length > 14 ? 3 : 2 }}>
           {tl.stops.map((s: any, i: number) => <div key={i} className={'avi-st' + (s.here ? ' here' : '') + (i % 2 ? ' dn' : ' up')} style={{ ['--c' as any]: tl.color }}><i /><span>{s.name}</span></div>)}
         </div></div>}
     </main>
