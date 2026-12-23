@@ -186,6 +186,11 @@ export async function createDemoApi(): Promise<Api> {
       const j = await r.json().catch(() => ({}));
       return j.paymentStatus ?? 'unknown';
     },
+    // Démo : le fichier est gardé dans le navigateur (adresse data:), 2 Mo au plus
+    async uploadMedia(file) {
+      if (file.size > 2e6) throw new Error('Mode démo : fichier de 2 Mo au plus');
+      return await new Promise<string>((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ko(new Error('Lecture impossible')); r.readAsDataURL(file); });
+    },
     async invoke(fn) { throw new Error(`Mode démo : la fonction serveur « ${fn} » n’est disponible qu’en production`); },
     async simulatePayment(id, success) {
       await service(`select confirm_payment($1, $2, $3)`, [id, 'CP-DEMO-' + Date.now().toString(36).toUpperCase(), success]);

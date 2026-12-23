@@ -47,6 +47,8 @@ export interface Api {
   paymentStatus?(session: string): Promise<string>;
   /** production : au retour de Corail Pay, vérifie la session et délivre le titre si payée */
   verifyPayment?(paymentId: string): Promise<string>;
+  /** fichier (image, vidéo) déposé dans un dossier public du stockage ; renvoie son adresse */
+  uploadMedia?(file: File, bucket: string): Promise<string>;
   /** Mode démo : simule la réponse de Corail Pay */
   simulatePayment?(paymentId: string, success: boolean): Promise<void>;
   /** Appel d'une fonction serveur (Edge Function) */

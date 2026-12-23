@@ -25,9 +25,12 @@ function Search({ onPay, onDone }: { onPay: (p: any) => void; onDone: () => void
   const { api } = useApp();
   const allStops = useQuery((a) => a.select('v_stops', { eq: { status: 'active' }, order: 'city_name' })).data ?? [];
   const routes = useQuery((a) => a.select('intercity_routes', { eq: { status: 'active' } })).data ?? [];
+  const rstops = useQuery((a) => a.select('intercity_route_stops')).data ?? [];
   // Seules les villes reliées par une grande ligne (train, autocar) sont proposées
-  const linked = useMemo(() => new Set(allStops.filter((s) => routes.some((r) => r.origin_stop === s.id || r.dest_stop === s.id)).map((s) => s.city_name)), [allStops.length, routes.length]);
-  const stops = useMemo(() => routes.length ? allStops.filter((s) => linked.has(s.city_name)) : allStops, [allStops.length, routes.length, linked]);
+  // … y compris les gares intermédiaires (CFCO : 31 gares entre Pointe-Noire et Brazzaville, branche de Mbinda)
+  const served = useMemo(() => new Set([...routes.flatMap((r) => [r.origin_stop, r.dest_stop]), ...rstops.map((x) => x.stop_id)]), [routes.length, rstops.length]);
+  const linked = useMemo(() => new Set(allStops.filter((s) => served.has(s.id)).map((s) => s.city_name)), [allStops.length, served]);
+  const stops = useMemo(() => routes.length ? allStops.filter((s) => linked.has(s.city_name) && (served.has(s.id) || s.modes?.some((m: string) => m === 'bus' || m === 'taxi'))) : allStops, [allStops.length, routes.length, linked]);
   const cities = useMemo(() => [...new Set(stops.map((s) => s.city_name))], [stops]);
   const [only, setOnly] = useState<string>('');
   const [from, setFrom] = useState('');

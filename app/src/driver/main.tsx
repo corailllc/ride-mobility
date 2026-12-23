@@ -6,34 +6,51 @@ import './driver.css';
 import { AppRoot, useApp, useQuery, useAction, Badge } from '../shared/ui';
 import { Scanner } from '../shared/scanner';
 import { MapView } from '../shared/map';
-import { DRIVER_JOB, MODE_LABEL, money, time, setMoneyCurrency } from '../shared/labels';
+import { DRIVER_JOB, MODE_LABEL, money, time, setMoneyCurrency, currentCurrency } from '../shared/labels';
 
+type Tab = 'drive' | 'earn' | 'rides' | 'account';
+const TABS: [Tab, string, string][] = [['drive', '◉', 'Conduire'], ['earn', '＄', 'Gains'], ['rides', '☰', 'Courses'], ['account', '☺', 'Compte']];
+
+// App chauffeur façon Lyft : carte plein écran, bouton En ligne, demandes de course avec compte à rebours,
+// navigation, notes, gains, historique, mode destination, bouton SOS. Les métiers bus, navette et train
+// gardent leur écran de service (ligne arrêt par arrêt, validation des Go Pass).
 function App() {
-  const { api, uid, profile } = useApp();
-  const me = useQuery((a) => a.select('drivers', { eq: { id: uid! } }), [uid]).data?.[0];
+  const { uid } = useApp();
+  const me = useQuery((a) => a.select('drivers', { eq: { id: uid! } }), [uid], ['drivers']).data?.[0];
   const since = new Date(); since.setHours(0, 0, 0, 0);
   const asg = useQuery((a) => a.select('v_assignments', { eq: { driver_id: uid! }, gte: { ends_at: since.toISOString() }, order: 'starts_at' }), [uid], ['assignments']);
+  const [tab, setTab] = useState<Tab>('drive');
   const [openId, setOpenId] = useState<string | null>(null);
-  const live = (asg.data ?? []).find((a) => a.status === 'in_progress');
-  // « ← Services » ramène à la liste (et aux gains) même pendant un service en cours
-  const current = openId === 'list' ? undefined : (asg.data ?? []).find((a) => a.id === (openId ?? live?.id));
-  const mode = current?.vehicle_mode ?? me?.modes?.[0] ?? 'bus';
-  // Devise de la ville du véhicule (FCFA au Congo et en Côte d'Ivoire, dollar dans la région DMV)
-  const cityId = current?.city_id ?? asg.data?.[0]?.city_id;
+  const rows = asg.data ?? [];
+  const live = rows.find((a) => a.status === 'in_progress');
+  const current = openId === 'list' ? undefined : rows.find((a) => a.id === (openId ?? live?.id));
+  const mode = current?.vehicle_mode ?? live?.vehicle_mode ?? me?.modes?.[0] ?? 'bus';
+  const isTaxi = (m: string) => m === 'taxi' || m === 'scooter';
+  const taxiAsg = live && isTaxi(live.vehicle_mode) ? live : rows.find((a) => isTaxi(a.vehicle_mode) && a.status === 'planned');
+  const cityId = current?.city_id ?? taxiAsg?.city_id ?? rows[0]?.city_id;
   const cur = useQuery((a) => cityId ? a.rpc('city_currency', { p_city: cityId }) : Promise.resolve(null), [cityId]).data as any;
   setMoneyCurrency(typeof cur === 'string' ? cur : null);
+  const taxiDriver = isTaxi(mode) || (!!taxiAsg && !current);
 
   return (
-    <div className={'drv mode-' + mode}>
-      <header className="drv-top">
-        <img src={new URL('../shared/assets/ride-icon.png', import.meta.url).href} alt="" />
-        <div><b>{DRIVER_JOB[mode]}{me?.call_sign ? ' · ' + me.call_sign : ''}</b><small>{profile?.full_name} · {profile?.company_name}</small></div>
-        <button className="link light" onClick={() => api.signOut()}>Quitter</button>
-      </header>
-      {!current ? <Services rows={asg.data} onOpen={setOpenId} reload={asg.reload} />
-        : <Service a={current} onBack={() => { setOpenId('list'); asg.reload(); }} reload={asg.reload} />}
+    <div className={'drv mode-' + mode + (tab === 'drive' && taxiDriver ? ' full' : '')}>
+      {tab === 'drive' && (taxiDriver
+        ? <Drive me={me} asg={taxiAsg} cityId={cityId} reload={asg.reload} />
+        : !current ? <main className="drv-body"><DrvHead me={me} mode={mode} /><Services rows={rows} onOpen={setOpenId} reload={asg.reload} /></main>
+        : <Service a={current} onBack={() => { setOpenId('list'); asg.reload(); }} reload={asg.reload} />)}
+      {tab === 'earn' && <main className="drv-body"><Earnings /><WeekChart /></main>}
+      {tab === 'rides' && <main className="drv-body"><History rows={rows} /></main>}
+      {tab === 'account' && <main className="drv-body"><Account me={me} mode={mode} cityId={cityId} /></main>}
+      <nav className="drv-tabs">{TABS.map(([k, ic, l]) => (
+        <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span>{ic}</span>{l}</button>))}</nav>
     </div>
   );
+}
+
+function DrvHead({ me, mode }: { me: any; mode: string }) {
+  const { profile } = useApp();
+  return <header className="drv-head"><img src={new URL('../shared/assets/ride-icon.png', import.meta.url).href} alt="" />
+    <div><b>{DRIVER_JOB[mode]}{me?.call_sign ? ' · ' + me.call_sign : ''}</b><small>{profile?.full_name} · {profile?.company_name}</small></div></header>;
 }
 
 function Services({ rows, onOpen, reload }: { rows: any[] | null; onOpen: (id: string) => void; reload: () => void }) {
@@ -41,7 +58,7 @@ function Services({ rows, onOpen, reload }: { rows: any[] | null; onOpen: (id: s
   const act = useAction();
   const start = async (a: any) => { if (await act(() => api.rpc('start_assignment', { p_assignment: a.id }), 'Service démarré')) { reload(); onOpen(a.id); } };
   return (
-    <main className="drv-body">
+    <>
       <h1>Mes services du jour</h1>
       {!rows ? <p className="muted">Chargement…</p> : !rows.length ? <div className="empty">Aucun service planifié. Contactez la régulation.</div> : rows.map((a) => (
         <article key={a.id} className="svc">
@@ -53,8 +70,279 @@ function Services({ rows, onOpen, reload }: { rows: any[] | null; onOpen: (id: s
           {a.status === 'planned' && <button className="big-btn" onClick={() => start(a)}>Prendre le service</button>}
           {a.status === 'in_progress' && <button className="big-btn" onClick={() => onOpen(a.id)}>Reprendre</button>}
         </article>))}
-      <Earnings />
-    </main>
+    </>
+  );
+}
+
+// Position du téléphone (sinon centre de la ville)
+function useHere(fallback: [number, number] | null) {
+  const [p, setP] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    const id = navigator.geolocation.watchPosition((x) => setP([x.coords.latitude, x.coords.longitude]), () => {}, { enableHighAccuracy: true });
+    return () => navigator.geolocation.clearWatch(id);
+  }, []);
+  return p ?? fallback;
+}
+const km = (a: [number, number], b: [number, number]) => {
+  const R = 6371, dLa = (b[0] - a[0]) * Math.PI / 180, dLo = (b[1] - a[1]) * Math.PI / 180;
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+const OFFER_S = 15;
+
+// Écran « Conduire » des chauffeurs de taxi et de deux-roues
+function Drive({ me, asg, cityId, reload }: { me: any; asg: any; cityId?: string; reload: () => void }) {
+  const { api, uid } = useApp();
+  const act = useAction();
+  const online = asg?.status === 'in_progress';
+  const city = useQuery((a) => cityId ? a.select('cities', { eq: { id: cityId } }) : Promise.resolve([]), [cityId]).data?.[0];
+  const here = useHere(city ? [city.lat, city.lng] : null);
+  const zones = (useQuery((a) => cityId && online ? a.rpc('demand_zones', { p_city: cityId }) : Promise.resolve([]), [cityId, online], ['ride_requests']).data ?? []) as any[];
+  const rides = useQuery((x) => x.select('v_rides', { order: 'requested_at', desc: true, limit: 60 }), [], ['ride_requests']);
+  const declined = useQuery((x) => x.select('ride_declines', { eq: { driver_id: uid! } }), [uid], ['ride_declines']);
+  const [skip, setSkip] = useState<string[]>([]);
+  const [rate, setRate] = useState<any | null>(null);
+  const [sos, setSos] = useState(false);
+  if (asg) useGps(asg);
+  const all = rides.data ?? [];
+  const mine = all.find((r) => r.driver_id === uid && !['completed', 'cancelled'].includes(r.status));
+  const gone = new Set([...skip, ...(declined.data ?? []).map((d) => d.ride_id)]);
+  const dest: [number, number] | null = me?.dest_lat != null ? [me.dest_lat, me.dest_lng] : null;
+  // Mode destination : seulement les courses qui rapprochent le chauffeur de sa destination
+  const fits = (r: any) => !dest || !here || km([r.dropoff_lat, r.dropoff_lng], dest) < km(here, dest) - 0.5;
+  const offer = online && !mine ? all.find((r) => r.status === 'requested' && r.mode === asg.vehicle_mode && !gone.has(r.id) && fits(r)) : undefined;
+  const todayDone = all.filter((r) => r.driver_id === uid && r.status === 'completed' && new Date(r.completed_at).toDateString() === new Date().toDateString());
+  const today = todayDone.reduce((s, r) => s + Number(r.quoted_amount) + Number(r.tip ?? 0), 0);
+  // Dès qu'une course se termine, on propose de noter le voyageur
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    if (mine) last.current = mine.id;
+    else if (last.current) { const r = all.find((x) => x.id === last.current); if (r?.status === 'completed' && r.passenger_rating == null) setRate(r); last.current = null; }
+  }, [mine?.id, mine?.status, all.length]);
+  const goOnline = async () => {
+    if (!asg) return;
+    if (online) { if (confirm('Passer hors ligne ? Vous ne recevrez plus de demandes.')) { await act(() => api.rpc('end_assignment', { p_assignment: asg.id }), 'Vous êtes hors ligne'); reload(); } }
+    else { await act(() => api.rpc('start_assignment', { p_assignment: asg.id }), 'Vous êtes en ligne'); reload(); }
+  };
+  const pts: any[] = [
+    ...zones.map((z, i) => ({ id: 'z' + i, lat: z.lat, lng: z.lng, kind: 'call', color: z.requests >= 3 ? '#e0457b' : '#f08a4b', text: '×' + z.requests, label: `${z.requests} demande(s) ces 2 dernières heures` })),
+    ...(here ? [{ id: 'me', lat: here[0], lng: here[1], kind: 'me' }] : []),
+    ...(dest ? [{ id: 'dest', lat: dest[0], lng: dest[1], kind: 'pin', color: '#7a4fd0', label: 'Ma destination' }] : []),
+    ...(mine ? [{ id: 'p', lat: mine.pickup_lat, lng: mine.pickup_lng, kind: 'pin', color: '#3f9446', label: 'Départ' },
+      { id: 'd', lat: mine.dropoff_lat, lng: mine.dropoff_lng, kind: 'pin', color: '#c0392b', label: 'Arrivée' }] : []),
+    ...(offer ? [{ id: 'o', lat: offer.pickup_lat, lng: offer.pickup_lng, kind: 'pin', color: '#3f9446', label: 'Client' }] : []),
+  ];
+  const center: [number, number] = mine ? [mine.pickup_lat, mine.pickup_lng] : here ?? [-4.2634, 15.2429];
+  return (
+    <div className="drive">
+      <div className="drive-map"><MapView center={center} zoom={13} height="100%" points={pts} fit={!!mine || !!offer} fitKey={(mine?.id ?? '') + (offer?.id ?? '')} /></div>
+      <div className="drive-top">
+        <span className="earn-pill">{money(today)}<small>aujourd’hui</small></span>
+        {dest && <span className="dest-pill">➜ {me.dest_label ?? 'Destination'}</span>}
+        <button className="sos-btn" onClick={() => setSos(true)} aria-label="Sécurité">SOS</button>
+      </div>
+      {!asg ? <div className="sheet"><b>Aucun véhicule attribué aujourd’hui</b><p className="muted">Demandez à la régulation de vous attribuer un taxi pour passer en ligne.</p></div>
+        : mine ? <RideSheet r={mine} a={asg} reload={rides.reload} />
+        : offer ? <Offer key={offer.id} r={offer} here={here} onAccept={async () => { await act(() => api.rpc('accept_ride', { p_ride: offer.id, p_assignment: asg.id }), 'Course acceptée'); rides.reload(); }}
+            onDecline={async (auto) => { setSkip((s) => [...s, offer.id]); await api.rpc('decline_ride', { p_ride: offer.id }).catch(() => {}); if (!auto) declined.reload(); }} />
+        : <div className="sheet idle">
+            <button className={'go-btn' + (online ? ' on' : '')} onClick={goOnline}>{online ? 'Hors ligne' : 'GO'}</button>
+            <b>{online ? 'Vous êtes en ligne' : 'Vous êtes hors ligne'}</b>
+            <p className="muted">{online ? (zones.length ? 'Les zones colorées montrent la demande des deux dernières heures.' : 'Recherche de courses à proximité…')
+              : `Véhicule ${asg.fleet_number} · touchez GO pour recevoir des demandes`}</p>
+            {online && <small className="muted">{todayDone.length} course(s) aujourd’hui</small>}
+          </div>}
+      {rate && <RatePassenger r={rate} onDone={() => { setRate(null); rides.reload(); }} />}
+      {sos && <Sos ride={mine} here={here} onClose={() => setSos(false)} />}
+    </div>
+  );
+}
+
+// Demande entrante : 15 secondes pour accepter, sinon elle passe au chauffeur suivant
+function Offer({ r, here, onAccept, onDecline }: { r: any; here: [number, number] | null; onAccept: () => void; onDecline: (auto: boolean) => void }) {
+  const [left, setLeft] = useState(OFFER_S);
+  useEffect(() => { navigator.vibrate?.([120, 80, 120]); const t = setInterval(() => setLeft((s) => s - 1), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { if (left <= 0) onDecline(true); }, [left]);
+  const toPick = here ? km(here, [r.pickup_lat, r.pickup_lng]) : null;
+  const C = 2 * Math.PI * 26;
+  return (
+    <div className="sheet offer-sheet" role="alertdialog" aria-label="Nouvelle demande de course">
+      <div className="offer-head">
+        <svg viewBox="0 0 60 60" className="ring"><circle cx="30" cy="30" r="26" className="bg" /><circle cx="30" cy="30" r="26" className="fg" strokeDasharray={C} strokeDashoffset={C * (1 - left / OFFER_S)} /><text x="30" y="36">{Math.max(0, left)}</text></svg>
+        <div><small>{MODE_LABEL[r.mode] ?? 'Course'}{r.scheduled_at ? ` · réservée pour ${time(r.scheduled_at)}` : ''}</small>
+          <b className="offer-amt">{money(r.quoted_amount, r.currency_code)}</b>
+          <small>{r.passenger_score ? `★ ${r.passenger_score} · ` : ''}{r.distance_km} km{toPick != null ? ` · client à ${toPick < 1 ? Math.round(toPick * 1000) + ' m' : toPick.toFixed(1) + ' km'}` : ''}</small></div>
+      </div>
+      <ol className="route"><li><i className="g" />{r.pickup_label}</li><li><i className="r" />{r.dropoff_label}</li></ol>
+      {(r.fare_breakdown?.tolls ?? []).length > 0 && <small className="muted">Péage inclus {money(r.fare_breakdown.toll_total, r.currency_code)} (reversé à vous)</small>}
+      {r.flight_number && <small className="muted">✈ Vol {r.flight_number}</small>}
+      <button className="big-btn" onClick={onAccept}>Accepter</button>
+      <button className="btn ghost" onClick={() => onDecline(false)}>Refuser</button>
+    </div>
+  );
+}
+
+const STEP: Record<string, string> = { accepted: 'En route vers le client', arrived: 'Le client vous rejoint', in_progress: 'Course en cours' };
+
+function RideSheet({ r, a, reload }: { r: any; a: any; reload: () => void }) {
+  const { api } = useApp();
+  const act = useAction();
+  const step = async (s: string, msg: string) => { await act(() => api.rpc('advance_ride', { p_ride: r.id, p_status: s }), msg); reload(); };
+  const toDrop = r.status === 'in_progress';
+  const [lat, lng] = toDrop ? [r.dropoff_lat, r.dropoff_lng] : [r.pickup_lat, r.pickup_lng];
+  const cancel = async () => { if (confirm('Annuler la course ? Le client sera prévenu.')) step('cancelled', 'Course annulée'); };
+  return (
+    <div className="sheet ride-sheet">
+      <div className="ride-head"><div><small>{STEP[r.status] ?? r.status}</small><b>{r.passenger_name ?? 'Client'}{r.passenger_score ? <span className="score"> ★ {r.passenger_score}</span> : null}</b></div>
+        {r.passenger_phone && <a className="round-btn" href={'tel:' + r.passenger_phone} aria-label="Appeler le client">📞</a>}
+        {r.passenger_phone && <a className="round-btn" href={'sms:' + r.passenger_phone} aria-label="Écrire au client">💬</a>}</div>
+      <ol className="route"><li className={toDrop ? 'done' : ''}><i className="g" />{r.pickup_label}</li><li><i className="r" />{r.dropoff_label}</li></ol>
+      <div className="nav-row">
+        <a className="btn" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`}>Google Maps</a>
+        <a className="btn" target="_blank" rel="noreferrer" href={`https://waze.com/ul?ll=${lat},${lng}&navigate=yes`}>Waze</a>
+        <a className="btn" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/directions?route=${r.pickup_lat},${r.pickup_lng};${r.dropoff_lat},${r.dropoff_lng}`}>Plan</a>
+      </div>
+      <p className="muted"><small>{r.distance_km} km · {money(r.quoted_amount, r.currency_code)}
+        {(r.fare_breakdown?.tolls ?? []).length > 0 && <> · péage {money(r.fare_breakdown.toll_total, r.currency_code)}</>}
+        {Number(r.fare_breakdown?.airport_fee) > 0 && <> · supplément aéroport</>}{r.paid_on_account ? ' · facturée au partenaire' : ''}</small></p>
+      {r.flight_number && <div className={'flight ' + (r.flight_status ?? '')}>
+        <b>✈ Vol {r.flight_number} · {({ scheduled: 'prévu', en_route: 'en vol', landed: 'atterri', delayed: 'retardé', cancelled: 'annulé' } as any)[r.flight_status] ?? 'suivi'}</b>
+        {r.pickup_at && <small>Prise en charge conseillée : {time(r.pickup_at)}{r.flight_eta ? ` (arrivée ${time(r.flight_eta)})` : ''}</small>}
+        {r.driver_notice && <small>{r.driver_notice}</small>}
+        {api.mode === 'demo' && r.flight_status !== 'landed' && <button className="btn sm" onClick={async () => {
+          await act(() => api.rpc('set_flight_status', { p_ride: r.id, p_status: 'landed', p_eta: new Date().toISOString() }), 'Avis reçu : le vol a atterri'); reload(); }}>Démo : simuler l’atterrissage</button>}
+      </div>}
+      {r.status === 'accepted' && <button className="big-btn" onClick={() => step('arrived', 'Client prévenu de votre arrivée')}>Je suis arrivé</button>}
+      {r.status === 'arrived' && <button className="big-btn" onClick={() => step('in_progress', 'Course démarrée')}>Démarrer la course</button>}
+      {r.status === 'in_progress' && <button className="big-btn" onClick={() => step('completed', 'Course terminée')}>Terminer la course</button>}
+      {!r.payment_id && !r.paid_on_account && a.tpe_id && <TpeSale a={a} purpose="ride" ride={r} label="Encaisser (TPE Corail Pay)" />}
+      {r.status !== 'in_progress' && <button className="btn ghost" onClick={cancel}>Annuler la course</button>}
+    </div>
+  );
+}
+
+function Stars({ v, set }: { v: number; set: (n: number) => void }) {
+  return <div className="stars">{[1, 2, 3, 4, 5].map((n) => <button key={n} className={n <= v ? 'on' : ''} onClick={() => set(n)} aria-label={n + ' étoile(s)'}>★</button>)}</div>;
+}
+
+function RatePassenger({ r, onDone }: { r: any; onDone: () => void }) {
+  const { api } = useApp();
+  const act = useAction();
+  const [v, setV] = useState(5);
+  return (
+    <div className="overlay"><div className="sheet rate">
+      <small className="muted">Course terminée · {money(Number(r.quoted_amount), r.currency_code)}</small>
+      <b>Comment s’est passée la course avec {r.passenger_name ?? 'votre client'} ?</b>
+      <Stars v={v} set={setV} />
+      <button className="big-btn" onClick={async () => { await act(() => api.rpc('rate_passenger', { p_ride: r.id, p_stars: v }), 'Merci pour votre note'); onDone(); }}>Envoyer</button>
+      <button className="btn ghost" onClick={onDone}>Plus tard</button>
+    </div></div>
+  );
+}
+
+// Numéros d'urgence du pays (déduit de la devise de la ville)
+const EMERGENCY: Record<string, [string, string][]> = {
+  XAF: [['Police', '117'], ['Pompiers', '118']],
+  XOF: [['Police secours', '111'], ['Pompiers', '180'], ['SAMU', '185']],
+  USD: [['Urgences', '911']],
+};
+
+function Sos({ ride, here, onClose }: { ride?: any; here: [number, number] | null; onClose: () => void }) {
+  const { api } = useApp();
+  const act = useAction();
+  const nums = EMERGENCY[currentCurrency() ?? 'XAF'] ?? EMERGENCY.XAF;
+  const [sent, setSent] = useState(false);
+  return (
+    <div className="overlay" onClick={onClose}><div className="sheet sos" onClick={(e) => e.stopPropagation()}>
+      <b>Sécurité</b>
+      <button className="big-btn danger" disabled={sent} onClick={async () => {
+        if (await act(() => api.rpc('raise_safety_alert', { p_kind: 'sos', p_lat: here?.[0] ?? null, p_lng: here?.[1] ?? null, p_note: null, p_ride: ride?.id ?? null }), 'Alerte envoyée à la régulation avec votre position')) setSent(true); }}>
+        {sent ? '✓ Régulation alertée' : 'Alerter la régulation'}</button>
+      <div className="nav-row">{nums.map(([l, n]) => <a key={n} className="btn" href={'tel:' + n}>{l} · {n}</a>)}</div>
+      <button className="btn" onClick={async () => { await act(() => api.rpc('raise_safety_alert', { p_kind: 'incident', p_lat: here?.[0] ?? null, p_lng: here?.[1] ?? null, p_note: 'Signalé depuis l’app chauffeur', p_ride: ride?.id ?? null }), 'Incident signalé'); onClose(); }}>Signaler un incident</button>
+      {ride && <small className="muted">Course en cours : {ride.pickup_label} → {ride.dropoff_label}</small>}
+      <button className="btn ghost" onClick={onClose}>Fermer</button>
+    </div></div>
+  );
+}
+
+// Gains des 7 derniers jours, en barres
+function WeekChart() {
+  const { uid } = useApp();
+  const earn = useQuery((a) => a.select('driver_earnings', { eq: { driver_id: uid! }, gte: { earned_at: new Date(Date.now() - 7 * 864e5).toISOString() } }), [uid], ['driver_earnings']).data ?? [];
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6 + i); return d; });
+  const vals = days.map((d) => earn.filter((e) => new Date(e.earned_at).toDateString() === d.toDateString()).reduce((t, e) => t + Number(e.net), 0));
+  const max = Math.max(1, ...vals);
+  return (
+    <section className="card week"><h2>Cette semaine</h2>
+      <div className="bars">{days.map((d, i) => <div key={i} className="bar" title={money(vals[i])}>
+        <span style={{ height: (vals[i] / max * 100) + '%' }} /><small>{d.toLocaleDateString('fr-FR', { weekday: 'narrow' })}</small></div>)}</div>
+      <p className="muted"><small>Total 7 jours : <b>{money(vals.reduce((a, b) => a + b, 0))}</b></small></p>
+    </section>
+  );
+}
+
+function History({ rows }: { rows: any[] }) {
+  const { uid } = useApp();
+  const done = useQuery((x) => x.select('v_rides', { eq: { driver_id: uid! }, order: 'requested_at', desc: true, limit: 40 }), [uid], ['ride_requests']).data ?? [];
+  return (
+    <>
+      <h1>Mes courses</h1>
+      {!done.length && !rows.length && <div className="empty">Aucune course pour l’instant.</div>}
+      {done.map((r) => <div key={r.id} className="hist">
+        <div><b>{r.pickup_label} → {r.dropoff_label}</b><small>{new Date(r.requested_at).toLocaleDateString('fr-FR')} {time(r.requested_at)} · {r.distance_km} km
+          {r.driver_rating ? ` · note reçue ★ ${r.driver_rating}` : ''}{Number(r.tip) > 0 ? ` · pourboire ${money(r.tip, r.currency_code)}` : ''}</small></div>
+        <div className="hist-r"><b>{money(r.quoted_amount, r.currency_code)}</b><Badge v={r.status} /></div></div>)}
+      {rows.filter((a) => a.vehicle_mode !== 'taxi' && a.vehicle_mode !== 'scooter').length > 0 && <><h2>Services du jour</h2>
+        {rows.filter((a) => a.vehicle_mode !== 'taxi' && a.vehicle_mode !== 'scooter').map((a) => <div key={a.id} className="hist">
+          <div><b>{a.line_code ?? MODE_LABEL[a.vehicle_mode]} · {a.line_name ?? 'Service'}</b><small>{time(a.starts_at)} – {time(a.ends_at)} · {a.fleet_number}</small></div><Badge v={a.status} /></div>)}</>}
+    </>
+  );
+}
+
+function Account({ me, mode, cityId }: { me: any; mode: string; cityId?: string }) {
+  const { api, uid, profile } = useApp();
+  const act = useAction();
+  const st = useQuery((a) => a.select('v_driver_stats', { eq: { driver_id: uid! } }), [uid], ['ride_requests', 'ride_declines']).data?.[0];
+  const prof = useQuery((a) => a.select('profiles', { eq: { id: uid! } }), [uid], ['profiles']);
+  const p = prof.data?.[0];
+  const city = useQuery((a) => cityId ? a.select('cities', { eq: { id: cityId } }) : Promise.resolve([]), [cityId]).data?.[0];
+  const [pick, setPick] = useState<[number, number] | null>(null);
+  const [label, setLabel] = useState('');
+  const saveDest = async (clear?: boolean) => {
+    if (await act(() => api.rpc('set_my_destination', clear ? { p_label: null, p_lat: null, p_lng: null } : { p_label: label || 'Ma destination', p_lat: pick![0], p_lng: pick![1] }),
+      clear ? 'Mode destination désactivé' : 'Mode destination activé')) { setPick(null); setLabel(''); }
+  };
+  const toggle = async (k: 'notify_sms' | 'notify_email') => { await act(() => api.update('profiles', { id: uid! }, { [k]: !p?.[k] })); prof.reload(); };
+  return (
+    <>
+      <DrvHead me={me} mode={mode} />
+      <section className="card stats4">
+        <div><small>Note</small><b>★ {st?.rating ?? me?.rating ?? '—'}</b></div>
+        <div><small>Acceptation</small><b>{st?.acceptance_pct != null ? st.acceptance_pct + ' %' : '—'}</b></div>
+        <div><small>Courses (7 j)</small><b>{st?.rides_week ?? 0}</b></div>
+        <div><small>En ligne aujourd’hui</small><b>{st?.online_hours_today ?? 0} h</b></div>
+      </section>
+      <section className="card"><h2>Mode destination</h2>
+        {me?.dest_lat != null ? <><p>Vous ne recevez que les courses qui vous rapprochent de <b>{me.dest_label}</b>.</p>
+          <button className="btn" onClick={() => saveDest(true)}>Désactiver</button></>
+          : <><p className="muted"><small>Touchez la carte pour choisir où vous rentrez : seules les courses dans cette direction vous seront proposées.</small></p>
+            <MapView center={pick ?? (city ? [city.lat, city.lng] : [-4.2634, 15.2429])} zoom={12} height={220} onPick={(la, ln) => setPick([la, ln])}
+              points={pick ? [{ id: 'd', lat: pick[0], lng: pick[1], kind: 'pin', color: '#7a4fd0' }] : []} />
+            {pick && <div className="row-inp"><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nom (ex. Maison)" aria-label="Nom de la destination" />
+              <button className="btn primary" onClick={() => saveDest()}>Activer</button></div>}</>}
+      </section>
+      <section className="card"><h2>Notifications</h2>
+        <label className="sw"><input type="checkbox" checked={!!p?.notify_sms} onChange={() => toggle('notify_sms')} /> SMS (atterrissage des vols, virements)</label>
+        <label className="sw"><input type="checkbox" checked={!!p?.notify_email} onChange={() => toggle('notify_email')} /> E-mails</label>
+      </section>
+      <section className="card"><h2>Mon profil</h2>
+        <p>{profile?.full_name}<br /><small className="muted">{p?.phone ?? ''} · {profile?.company_name}</small></p>
+        <p className="muted"><small>Permis {me?.license_no ?? '—'}{me?.license_expiry ? ' · valable jusqu’au ' + new Date(me.license_expiry).toLocaleDateString('fr-FR') : ''}</small></p>
+        <button className="btn" onClick={() => api.signOut()}>Se déconnecter</button>
+      </section>
+    </>
   );
 }
 
@@ -131,8 +419,7 @@ function Service({ a, onBack, reload }: { a: any; onBack: () => void; reload: ()
     <main className="drv-body">
       <div className="row between"><button className="btn sm" onClick={onBack}>← Services</button>
         <span className="muted">{a.fleet_number} · {a.passengers} voyageurs</span></div>
-      {a.vehicle_mode === 'taxi' || a.vehicle_mode === 'scooter' ? <Taxi a={a} />
-        : a.vehicle_mode === 'navette' || !a.line_id ? <Shuttle a={a} reload={reload} />
+      {a.vehicle_mode === 'navette' || !a.line_id ? <Shuttle a={a} reload={reload} />
         : <LineRun a={a} reload={reload} />}
       {a.status === 'in_progress' && a.tpe_id && a.vehicle_mode !== 'taxi' && <TpeSale a={a} purpose="ticket" label="Vendre un ticket (TPE Corail Pay)" />}
       {a.status === 'in_progress' && <button className="big-btn danger" onClick={end}>Terminer le service</button>}
@@ -236,61 +523,6 @@ function Shuttle({ a, reload }: { a: any; reload: () => void }) {
         <div className="chips">{deps.map((d) => <span key={+d} className="chip">{time(d.toISOString())}</span>)}</div></>}
       </section>
       {leg === 'quai' && <Validator a={a} onDone={() => { setOnboard((n) => n + 1); reload(); }} />}
-    </>
-  );
-}
-
-// Taxi : courses à accepter puis suivies étape par étape
-function Taxi({ a }: { a: any }) {
-  const { api, uid } = useApp();
-  const act = useAction();
-  const rides = useQuery((x) => x.select('v_rides', { order: 'requested_at', desc: true, limit: 50 }), [], ['ride_requests']);
-  const mine = (rides.data ?? []).find((r) => r.driver_id === uid && !['completed', 'cancelled'].includes(r.status));
-  const waiting = (rides.data ?? []).filter((r) => r.status === 'requested' && r.mode === a.vehicle_mode);
-  const todayDone = (rides.data ?? []).filter((r) => r.driver_id === uid && r.status === 'completed' && new Date(r.completed_at).toDateString() === new Date().toDateString());
-  const step = async (s: string, msg: string) => { await act(() => api.rpc('advance_ride', { p_ride: mine!.id, p_status: s }), msg); rides.reload(); };
-  return (
-    <>
-      <section className="card earn"><div><small>Gains du jour</small><b>{money(todayDone.reduce((s, r) => s + Number(r.quoted_amount), 0))}</b></div>
-        <div><small>Courses</small><b>{todayDone.length}</b></div></section>
-      {mine ? (
-        <section className="card ride">
-          <Badge v={mine.status} />
-          <h2>{mine.passenger_name ?? 'Client'}</h2>
-          {mine.passenger_phone && <a className="btn" href={'tel:' + mine.passenger_phone}>📞 Appeler le client</a>}
-          <p><b>Départ :</b> {mine.pickup_label}<br /><b>Arrivée :</b> {mine.dropoff_label}</p>
-          <p className="muted">{mine.distance_km} km · {money(mine.quoted_amount, mine.currency_code)}
-            {(mine.fare_breakdown?.tolls ?? []).length > 0 && <> · péage {money(mine.fare_breakdown.toll_total, mine.currency_code)}</>}
-            {Number(mine.fare_breakdown?.airport_fee) > 0 && <> · supplément aéroport</>}</p>
-          {mine.flight_number && <div className={'flight ' + (mine.flight_status ?? '')}>
-            <b>✈ Vol {mine.flight_number} · {({ scheduled: 'prévu', en_route: 'en vol', landed: 'atterri', delayed: 'retardé', cancelled: 'annulé' } as any)[mine.flight_status] ?? 'suivi'}</b>
-            {mine.pickup_at && <small>Prise en charge conseillée : {time(mine.pickup_at)}{mine.flight_eta ? ` (arrivée ${time(mine.flight_eta)})` : ''}</small>}
-            {mine.driver_notice && <small>{mine.driver_notice}</small>}
-            {api.mode === 'demo' && mine.flight_status !== 'landed' && <button className="btn sm" onClick={async () => {
-              await act(() => api.rpc('set_flight_status', { p_ride: mine.id, p_status: 'landed', p_eta: new Date().toISOString() }), 'Avis reçu : le vol a atterri'); rides.reload(); }}>Démo : simuler l’atterrissage</button>}
-          </div>}
-          {!mine.flight_number && mine.scheduled_at && <p className="muted">Réservée pour {time(mine.scheduled_at)}</p>}
-          <MapView center={[mine.pickup_lat, mine.pickup_lng]} height={200} fit
-            points={[{ id: 'p', lat: mine.pickup_lat, lng: mine.pickup_lng, kind: 'pin', color: '#3f9446', label: 'Départ' },
-              { id: 'd', lat: mine.dropoff_lat, lng: mine.dropoff_lng, kind: 'pin', color: '#c0392b', label: 'Arrivée' }]} />
-          {mine.status === 'accepted' && <button className="big-btn" onClick={() => step('arrived', 'Client prévenu de votre arrivée')}>Je suis arrivé</button>}
-          {mine.status === 'arrived' && <button className="big-btn" onClick={() => step('in_progress', 'Course démarrée')}>Démarrer la course</button>}
-          {mine.status === 'in_progress' && <button className="big-btn" onClick={() => step('completed', 'Course terminée')}>Terminer la course</button>}
-          {mine.status === 'completed' || mine.payment_id ? null : a.tpe_id && <TpeSale a={a} purpose="ride" ride={mine} label="Encaisser la course (TPE Corail Pay)" />}
-          {mine.source === 'kiosk' && <p className="muted">Course commandée depuis la borne {mine.client_name}{mine.paid_on_account ? ' · facturée en compte au partenaire' : ''}</p>}
-          <a className="btn" target="_blank" rel="noreferrer"
-             href={`https://www.openstreetmap.org/directions?route=${mine.pickup_lat},${mine.pickup_lng};${mine.dropoff_lat},${mine.dropoff_lng}`}>Itinéraire</a>
-        </section>
-      ) : (
-        <section className="card"><h2>Courses disponibles</h2>
-          {!waiting.length ? <p className="muted">Aucune demande pour l’instant. Restez en service, les demandes arrivent ici.</p> : waiting.map((r) => (
-            <div key={r.id} className="offer">
-              <div><b>{r.pickup_label} → {r.dropoff_label}</b><small>{r.distance_km} km · {r.scheduled_at ? `réservée pour ${time(r.scheduled_at)}` : `demandé à ${time(r.requested_at)}`}{r.flight_number ? ` · ✈ ${r.flight_number}` : ''}</small></div>
-              <div className="offer-r"><b>{money(r.quoted_amount, r.currency_code)}</b>
-                <button className="btn primary" onClick={async () => { await act(() => api.rpc('accept_ride', { p_ride: r.id, p_assignment: a.id }), 'Course acceptée'); rides.reload(); }}>Accepter</button></div>
-            </div>))}
-        </section>
-      )}
     </>
   );
 }

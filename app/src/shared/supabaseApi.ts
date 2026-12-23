@@ -70,6 +70,12 @@ export function createSupabaseApi(url: string, key: string): Api {
       });
       fail(error); return { url: data.checkout_url };
     },
+    async uploadMedia(file, bucket) {
+      const ext = (file.name.split('.').pop() ?? 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
+      fail((await sb.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: false })).error);
+      return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+    },
     async verifyPayment(payment_id) {
       const { data, error } = await sb.functions.invoke('corail-pay-checkout', { body: { payment_id, action: 'verify' } });
       fail(error); return data?.status ?? 'pending';

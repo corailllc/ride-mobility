@@ -236,7 +236,7 @@ await db.exec(fs.readFileSync(R + 'brazzaville_bus_2.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'brazzaville_reseau_3.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'abidjan.sql', 'utf8'));
 await db.exec(fs.readFileSync(R + 'abidjan.sql', 'utf8')); // rejouable
-for (const f of ['dmv.sql', 'pointe_noire_bus.sql', 'intercity_congo.sql', 'taxi_supplements.sql', 'dmv.sql', 'intercity_congo.sql']) await db.exec(fs.readFileSync(R + f, 'utf8'));
+for (const f of ['dmv.sql', 'pointe_noire_bus.sql', 'intercity_congo.sql', 'taxi_supplements.sql', 'dmv.sql', 'intercity_congo.sql', 'cfco.sql', 'cfco.sql']) await db.exec(fs.readFileSync(R + f, 'utf8'));
 { const r = await q(`select string_agg(s.code, '>' order by ts.seq) c, max(ts.minutes) mn from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '25' and t.city_id = '00000000-0000-0000-0000-00000000b002'`);
   ok(r[0].c === 'CCF>MOU>MOK>SAD>MCP>MFI>HMF' && r[0].mn > 15 && r[0].mn < 90, 'Ligne 25 CCF → Hôpital de Mfilou : ' + r[0].c + ' · ' + r[0].mn + ' min'); }
 { const r = await q(`select string_agg(s.code, '>' order by ts.seq) c from line_template_stops ts join stops s on s.id = ts.stop_id join line_templates t on t.id = ts.template_id where t.code = '1' and t.city_id = '00000000-0000-0000-0000-00000000b002'`);
@@ -314,6 +314,22 @@ ok((await q(`select count(*)::int n from lines where city_id = $1 and mode = 'bu
   const s2 = (await q(`select net from driver_earnings where assignment_id = $1`, [bus.id]))[0];
   ok(s2 && Number(s2.net) === 12000, `service de bus de 8 h : ${s2?.net} FCFA`);
   ok((await q(`select run_driver_payouts('weekly') n`))[0].n >= 1, 'virements de la semaine générés'); }
+// CFCO : gares intermédiaires
+{ const n = (await q(`select count(*)::int n from intercity_route_stops where route_id = '00000000-0000-0000-0000-0000000e0002'`))[0].n;
+  ok(n === 31, `CFCO Pointe-Noire → Brazzaville : ${n} gares`);
+  const city = async (name) => (await q(`select id from cities where name = $1`, [name]))[0].id;
+  let found = null;
+  for (let i = 0; i < 9 && !found; i++) {
+    const day = (await q(`select (current_date + $1::int)::text d`, [i]))[0].d;
+    const r = await q(`select * from search_trips($1, $2, $3)`, [await city('Nkayi'), BZV, day]);
+    if (r.length) found = r; }
+  ok(found && found[0].origin === 'Gare de Nkayi' && Number(found[0].price) < 12000, `train Nkayi → Brazzaville : ${found?.[0]?.origin} → ${found?.[0]?.destination}, ${found?.[0]?.duration_min} min, dès ${found?.[0]?.price} XAF`);
+  let br = null;
+  for (let i = 0; i < 9 && !br; i++) {
+    const day = (await q(`select (current_date + $1::int)::text d`, [i]))[0].d;
+    const r = await q(`select * from search_trips($1, $2, $3)`, [await city('Mossendjo'), PNR, day]);
+    if (r.length) br = r; }
+  ok(br && br.length > 0, `branche Mbinda : Mossendjo → Pointe-Noire, ${br?.[0]?.duration_min} min, ${br?.[0]?.price} XAF`); }
 const ABJ = '00000000-0000-0000-0000-00000000b0a1';
 const abl = await q(`select mode::text m, count(*)::int n from lines where city_id = $1 and company_id = '00000000-0000-0000-0000-00000000a0e1' group by 1 order by 1`, [ABJ]);
 const nb = Object.fromEntries(abl.map((r) => [r.m, r.n]));

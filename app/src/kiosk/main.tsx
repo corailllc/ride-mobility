@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client';
 import '../devices/devices.css';
 import './kiosk.css';
 import { DeviceRoot, usePoll } from '../devices/device';
+import { AdSlide, useAdRotation } from '../shared/ads';
+import '../shared/ads.css';
 import { money, time } from '../shared/labels';
 
 const ICON = new URL('../shared/assets/ride-icon.png', import.meta.url).href;
@@ -18,6 +20,7 @@ function Kiosk({ api, token, hello, reset }: any) {
   const [tick, setTick] = useState(0);
   const [msg, setMsg] = useState('');
   const rides = usePoll(() => api.rpc('kiosk_status', { p_token: token }), 4000, [tick]) as any[] | null;
+  const { ad } = useAdRotation(api, token, null);
   const order = async () => {
     setBusy(true); setMsg('');
     try {
@@ -60,6 +63,7 @@ function Kiosk({ api, token, hello, reset }: any) {
             </div>))}
         </section>
       </main>
+      {ad && <aside className="kio-ad"><AdSlide ad={ad} compact /></aside>}
     </div>
   );
 }

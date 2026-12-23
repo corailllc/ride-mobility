@@ -1,3 +1,5 @@
+import { AdSlide } from '../shared/ads';
+import '../shared/ads.css';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   useApp, useQuery, useAction, useToast, Table, Badge, Stat, Modal, Form, Resource, opts, enumOpts,
@@ -310,7 +312,7 @@ export function Stations() {
           { key: 'stop_id', label: 'Station', type: 'select', options: opts(stops) }, { key: 'message', label: 'Message', type: 'textarea' },
           { key: 'starts_at', label: 'Début', type: 'datetime' }, { key: 'ends_at', label: 'Fin', type: 'datetime' }]} />
       {preview && <Modal title="Aperçu de l’écran AVI" onClose={() => setPreview(null)} wide>
-        <iframe title="Écran AVI" src={`../avi/index.html?stop=${preview}`} style={{ width: '100%', height: 460, border: 0, borderRadius: 12 }} />
+        <iframe title="Écran AVI" src={`../avi/index.html?stop=${preview}`} style={{ width: '100%', aspectRatio: '16 / 9', height: 'auto', maxHeight: '70vh', border: 0, borderRadius: 12 }} />
         <p className="muted" style={{ margin: 0 }}>Adresse de l’écran : <code>{new URL(`../avi/index.html?stop=${preview}`, location.href).href}</code></p>
       </Modal>}
     </section>
@@ -320,32 +322,129 @@ export function Stations() {
 // ---------------------------------------------------------------------
 // Régie publicitaire
 // ---------------------------------------------------------------------
+const SCREENS = [{ value: 'tablet', label: 'Tablettes (taxis, bus)' }, { value: 'kiosk', label: 'Bornes partenaires' }, { value: 'avi_screen', label: 'Écrans AVI des stations' }];
+const DAYS = [1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: d, label: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'][d - 1] }));
+const APPROVAL: Record<string, string> = { draft: 'Brouillon', pending: 'À valider', approved: 'Validée', rejected: 'Refusée' };
+
+// Régie publicitaire et CMS des annonces : campagnes, créations (image, vidéo ou texte + QR code),
+// ciblage par écran, ville, station, mode, ligne, zone, jour et heure, validation, aperçu, statistiques
 export function Ads() {
-  const { cid } = useCompany();
+  const { cid, cities, isAdmin } = useCompany();
+  const { api } = useApp();
+  const act = useAction();
+  const [tab, setTab] = useState<'campagnes' | 'valider' | 'apercu'>('campagnes');
   const adv = useQuery((a) => a.select('clients', { eq: { company_id: cid } }), [cid]).data;
   const lines = useQuery((a) => a.select('lines', { eq: { company_id: cid } }), [cid]).data;
-  const stats = useQuery((a) => a.select('v_ad_stats', { eq: { company_id: cid } }), [cid], ['ad_campaigns']).data ?? [];
+  const cityIds = (cities ?? []).map((c: any) => c.id);
+  const stops = useQuery((a) => cityIds.length ? a.select('v_stops', { in: { city_id: cityIds }, order: 'name' }) : Promise.resolve([]), [cityIds.join()]).data ?? [];
+  const q = useQuery((a) => a.select('v_ad_stats', { eq: { company_id: cid } }), [cid], ['ad_campaigns']);
+  const stats = q.data ?? [];
+  const cur = stats[0]?.currency;
+  const pending = stats.filter((s) => s.approval === 'pending');
+  const sum = (k: string) => stats.reduce((t, x) => t + Number(x[k] ?? 0), 0);
+  const review = async (id: string, ok: boolean) => {
+    const reason = ok ? null : prompt('Motif du refus (visible par l’auteur de l’annonce) :') ?? 'Refusée';
+    await act(() => api.rpc('review_ad', { p_campaign: id, p_ok: ok, p_reason: reason }), ok ? 'Annonce validée : diffusion lancée' : 'Annonce refusée'); q.reload();
+  };
   return (
     <section className="page">
-      <div className="stats"><Stat label="Campagnes actives" value={stats.filter((s) => s.status === 'active').length} />
-        <Stat label="Diffusions (24 h)" value={stats.reduce((s, x) => s + Number(x.impressions_24h), 0)} />
-        <Stat label="Diffusions totales" value={stats.reduce((s, x) => s + Number(x.impressions), 0)} />
-        <Stat label="Chiffre d’affaires régie" value={money(stats.reduce((s, x) => s + Number(x.revenue), 0))} /></div>
-      <Resource title="Régie publicitaire" intro="Campagnes diffusées sur les tablettes des taxis et les écrans des bus, ciblées par mode, ligne et zone. Les diffusions sont comptées et facturées à l’annonceur (prix pour 1 000 diffusions)."
-        view="v_ad_stats" table="ad_campaigns" filter={{ company_id: cid }} order="created_at" desc defaults={{ company_id: cid, media_type: 'image', duration_s: 10, target_modes: ['bus', 'taxi'], priority: 1, status: 'active' }}
+      <header className="page-head"><div><h1>Régie publicitaire</h1>
+        <p className="muted">Gérez les annonces diffusées sur les tablettes des taxis et des bus, les bornes chez les partenaires et les écrans AVI des stations. Chaque diffusion est comptée et facturée à l’annonceur au prix pour 1 000 diffusions.</p></div></header>
+      <div className="stats"><Stat label="Campagnes en diffusion" value={stats.filter((s) => s.status === 'active' && s.approval === 'approved').length} />
+        <Stat label="Diffusions (24 h)" value={sum('impressions_24h')} />
+        <Stat label="Tablettes · bornes · AVI" value={`${sum('imp_tablet')} · ${sum('imp_kiosk')} · ${sum('imp_avi')}`} />
+        <Stat label="Chiffre d’affaires régie" value={money(sum('revenue'), cur)} /></div>
+      <div className="seg" role="tablist">
+        <button className={tab === 'campagnes' ? 'on' : ''} onClick={() => setTab('campagnes')}>Campagnes</button>
+        <button className={tab === 'valider' ? 'on' : ''} onClick={() => setTab('valider')}>À valider{pending.length ? ` (${pending.length})` : ''}</button>
+        <button className={tab === 'apercu' ? 'on' : ''} onClick={() => setTab('apercu')}>Aperçu des écrans</button>
+      </div>
+      {tab === 'campagnes' && <Resource title="Campagnes" intro="Une campagne = une création et son ciblage. Laissez un ciblage vide pour tout viser. Les annonces créées par un non-administrateur passent en validation."
+        view="v_ad_stats" table="ad_campaigns" filter={{ company_id: cid }} order="created_at" desc
+        defaults={{ company_id: cid, media_type: 'image', duration_s: 10, target_modes: ['bus', 'taxi', 'navette', 'metro'], target_screens: ['tablet', 'kiosk', 'avi_screen'],
+          days: [1, 2, 3, 4, 5, 6, 7], priority: 1, weight: 1, status: 'active', approval: isAdmin ? 'approved' : 'pending' }}
         cols={[{ key: 'title', label: 'Campagne' }, { key: 'advertiser_name', label: 'Annonceur' },
-          { key: 'target_modes', label: 'Cible', render: (r) => (r.target_modes ?? []).map((m: string) => MODE_LABEL[m]).join(', ') },
-          { key: 'impressions', label: 'Diffusions' }, { key: 'cpm', label: 'CPM', render: (r) => money(r.cpm) }, { key: 'revenue', label: 'CA', render: (r) => money(r.revenue) },
+          { key: 'target_screens', label: 'Écrans', render: (r) => (r.target_screens ?? []).map((x: string) => ({ tablet: 'Tablettes', kiosk: 'Bornes', avi_screen: 'AVI' } as any)[x]).join(', ') },
+          { key: 'impressions', label: 'Diffusions', render: (r) => `${r.impressions}${r.max_impressions ? ' / ' + r.max_impressions : ''}` },
+          { key: 'cpm', label: 'CPM', render: (r) => money(r.cpm, r.currency) }, { key: 'revenue', label: 'CA', render: (r) => money(r.revenue, r.currency) },
+          { key: 'approval', label: 'Validation', render: (r) => <span className={'po po-' + r.approval}>{APPROVAL[r.approval]}</span> },
           { key: 'status', label: 'Statut', render: (r) => <Badge v={r.status} /> }]}
-        fields={[{ key: 'title', label: 'Titre', required: true }, { key: 'advertiser_id', label: 'Annonceur', type: 'select', options: opts(adv) },
-          { key: 'media_url', label: 'Adresse du visuel (image ou vidéo)', required: true }, { key: 'media_type', label: 'Type', type: 'select', options: [{ value: 'image', label: 'Image' }, { value: 'video', label: 'Vidéo' }] },
-          { key: 'duration_s', label: 'Durée d’affichage (s)', type: 'number' }, { key: 'priority', label: 'Priorité', type: 'number' },
-          { key: 'starts_at', label: 'Début', type: 'date' }, { key: 'ends_at', label: 'Fin', type: 'date' }, { key: 'cpm', label: 'Prix pour 1 000 diffusions', type: 'number' },
+        fields={[{ key: 'title', label: 'Nom de la campagne', required: true }, { key: 'advertiser_id', label: 'Annonceur', type: 'select', options: opts(adv) },
+          { key: 'media_type', label: 'Format', type: 'select', options: [{ value: 'image', label: 'Image' }, { value: 'video', label: 'Vidéo' }, { value: 'text', label: 'Texte seul' }] },
+          { key: 'media_url', label: 'Adresse de l’image ou de la vidéo', help: 'Lien https (ou fichier téléversé ci-dessous après enregistrement)' },
+          { key: 'headline', label: 'Titre affiché' }, { key: 'body', label: 'Message', type: 'textarea' },
+          { key: 'cta_label', label: 'Appel à l’action', help: 'ex. « Scannez pour -20 % »' }, { key: 'cta_url', label: 'Lien du QR code', help: 'Affiché en QR code à l’écran' },
+          { key: 'bg_color', label: 'Couleur de fond', help: 'ex. #3f9446' }, { key: 'duration_s', label: 'Durée d’affichage (s)', type: 'number' },
+          { key: 'weight', label: 'Part d’antenne (1 à 10)', type: 'number' }, { key: 'priority', label: 'Priorité', type: 'number' },
+          { key: 'target_screens', label: 'Écrans', type: 'multi', options: SCREENS },
+          { key: 'target_cities', label: 'Villes (vide = toutes)', type: 'multi', options: (cities ?? []).map((c: any) => ({ value: c.id, label: c.name })) },
+          { key: 'target_stops', label: 'Stations AVI (vide = toutes)', type: 'multi', options: stops.filter((s: any) => s.is_hub).map((s: any) => ({ value: s.id, label: s.name })) },
+          { key: 'target_modes', label: 'Modes (tablettes)', type: 'multi', options: MODE_OPTS },
+          { key: 'target_lines', label: 'Lignes (vide = toutes)', type: 'multi', options: (lines ?? []).map((l) => ({ value: l.id, label: l.code })) },
+          { key: 'days', label: 'Jours de diffusion', type: 'multi', options: DAYS },
+          { key: 'time_from', label: 'De (heure)', type: 'time' }, { key: 'time_to', label: 'À (heure)', type: 'time' },
+          { key: 'starts_at', label: 'Début', type: 'date' }, { key: 'ends_at', label: 'Fin', type: 'date' },
+          { key: 'max_impressions', label: 'Diffusions achetées (plafond)', type: 'number' }, { key: 'cpm', label: 'Prix pour 1 000 diffusions', type: 'number' },
           { key: 'zone_lat', label: 'Zone · latitude', type: 'number' }, { key: 'zone_lng', label: 'Zone · longitude', type: 'number' }, { key: 'zone_radius_km', label: 'Zone · rayon (km)', type: 'number' },
-          { key: 'status', label: 'Statut', type: 'select', options: STATUS },
-          { key: 'target_modes', label: 'Modes ciblés', type: 'multi', options: MODE_OPTS },
-          { key: 'target_lines', label: 'Lignes ciblées (vide = toutes)', type: 'multi', options: (lines ?? []).map((l) => ({ value: l.id, label: l.code })) }]} />
+          { key: 'status', label: 'Statut', type: 'select', options: STATUS }]}
+        extra={(r) => <AdExtra r={r} onDone={q.reload} />} />}
+      {tab === 'valider' && (pending.length ? <div className="ad-grid">{pending.map((c) => (
+        <article key={c.id} className="card ad-card"><div className="ad-preview"><AdSlide ad={c as any} /></div>
+          <b>{c.title}</b><small className="muted">{c.advertiser_name ?? 'Sans annonceur'} · {(c.target_screens ?? []).length} type(s) d’écran</small>
+          {isAdmin ? <div className="row"><button className="btn primary" onClick={() => review(c.id, true)}>Valider</button><button className="btn" onClick={() => review(c.id, false)}>Refuser</button></div>
+            : <small className="muted">En attente d’un administrateur</small>}
+        </article>))}</div> : <div className="empty">Aucune annonce en attente de validation.</div>)}
+      {tab === 'apercu' && <AdPreview stats={stats} cities={cities ?? []} stops={stops} />}
     </section>
+  );
+}
+
+// Téléversement de la création (stockage Supabase, dossier public « ad-media »)
+function AdExtra({ r, onDone }: { r: any; onDone: () => void }) {
+  const { api } = useApp();
+  const act = useAction();
+  return (
+    <div className="ad-extra">
+      <h4>Aperçu</h4>
+      <div className="ad-preview"><AdSlide ad={r as any} /></div>
+      {r.rejection_reason && <p className="notice err">Refusée : {r.rejection_reason}</p>}
+      <label className="btn">Téléverser une image ou une vidéo
+        <input type="file" accept="image/*,video/mp4,video/webm" hidden onChange={async (e) => {
+          const f = e.target.files?.[0]; if (!f) return;
+          if (f.size > 25e6) { alert('Fichier trop lourd (25 Mo maximum)'); return; }
+          const url = await act(() => api.uploadMedia!(f, 'ad-media'));
+          if (url) { await act(() => api.update('ad_campaigns', { id: r.id }, { media_url: url, media_type: f.type.startsWith('video') ? 'video' : 'image' }), 'Création enregistrée'); onDone(); }
+        }} /></label>
+    </div>
+  );
+}
+
+// Programme de diffusion par écran, tel que l'écran le recevra maintenant
+function AdPreview({ stats, cities, stops }: { stats: any[]; cities: any[]; stops: any[] }) {
+  const [screen, setScreen] = useState('tablet');
+  const [city, setCity] = useState<string>(cities[0]?.id ?? '');
+  const [stop, setStop] = useState<string>('');
+  const now = new Date(); const dow = ((now.getDay() + 6) % 7) + 1; const hm = now.toTimeString().slice(0, 5);
+  const today = now.toISOString().slice(0, 10);
+  const list = stats.filter((c) => c.status === 'active' && c.approval === 'approved' && (c.target_screens ?? []).includes(screen)
+    && (!c.target_cities?.length || c.target_cities.includes(city)) && (!c.target_stops?.length || (screen === 'avi_screen' && c.target_stops.includes(stop)))
+    && (c.days ?? [1, 2, 3, 4, 5, 6, 7]).includes(dow) && String(c.starts_at) <= today && (!c.ends_at || String(c.ends_at) >= today)
+    && (!c.time_from || !c.time_to || (c.time_from <= c.time_to ? hm >= c.time_from.slice(0, 5) && hm <= c.time_to.slice(0, 5) : hm >= c.time_from.slice(0, 5) || hm <= c.time_to.slice(0, 5)))
+    && (!c.max_impressions || Number(c.impressions) < c.max_impressions));
+  const tot = list.reduce((t, c) => t + (c.weight ?? 1), 0);
+  return (
+    <div className="ad-prev-wrap">
+      <div className="row">
+        <select value={screen} onChange={(e) => setScreen(e.target.value)} aria-label="Écran">{SCREENS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
+        <select value={city} onChange={(e) => setCity(e.target.value)} aria-label="Ville">{cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        {screen === 'avi_screen' && <select value={stop} onChange={(e) => setStop(e.target.value)} aria-label="Station"><option value="">Toutes stations</option>
+          {stops.filter((s) => s.is_hub && s.city_id === city).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+      </div>
+      <p className="muted">{list.length} annonce(s) au programme maintenant ({hm}).</p>
+      <div className="ad-grid">{list.map((c) => (
+        <article key={c.id} className="card ad-card"><div className={'ad-preview ' + (screen === 'kiosk' ? 'kiosk' : screen === 'avi_screen' ? 'avi' : '')}><AdSlide ad={c as any} compact={screen !== "tablet"} /></div>
+          <b>{c.title}</b><small className="muted">Part d’antenne {Math.round(100 * (c.weight ?? 1) / (tot || 1))} % · {c.duration_s} s · {c.impressions} diffusions</small></article>))}</div>
+    </div>
   );
 }
 

@@ -176,3 +176,9 @@ tr.click:hover td { background: #f6faf6; }
 .reset-link h4 { margin: 0; }
 .reset-link .row-inp { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
 .reset-link input { padding: 8px 10px; border-radius: 8px; border: 1px solid #cfd5d9; font-size: 12px; }
+.ad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: 12px; }
+.ad-card { display: grid; gap: 8px; padding: 12px; }
+.ad-extra { margin-top: 14px; display: grid; gap: 8px; }
+.ad-prev-wrap { margin-top: 12px; }
+.ad-prev-wrap .row select { padding: 8px 10px; border-radius: 8px; }
+.po-approved { color: #2f7d3a; font-weight: 700; } .po-pending { color: #b7791f; font-weight: 700; } .po-rejected { color: #c0392b; font-weight: 700; }

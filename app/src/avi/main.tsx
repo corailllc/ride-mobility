@@ -1,11 +1,13 @@
 // Écran d'information voyageurs en station (AVI), à la manière des écrans RATP :
 // prochains passages par ligne et direction, thermomètre de la ligne, info trafic.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../devices/devices.css';
 import './avi.css';
 import { getApi } from '../shared/api';
 import type { Api } from '../shared/api';
+import { AdSlide, useAdRotation, type Ad } from '../shared/ads';
+import '../shared/ads.css';
 
 function Board() {
   const q = new URLSearchParams(location.search);
@@ -41,28 +43,74 @@ function Board() {
     <div className="avi">
       <header className="avi-top"><div><small>{b.stop?.city}</small><h1>{b.stop?.name}</h1></div>
         <b className="avi-clock">{now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</b></header>
-      <main className="avi-rows">
-        {!b.departures.length && <p className="avi-none">Aucune ligne en service à cette station.</p>}
-        {b.departures.map((d: any) => d.directions.map((dir: string, k: number) => (
-          <div className="avi-row" key={d.line_id + k}>
-            <span className="avi-line" style={{ background: d.color }}>{d.code}</span>
-            <div className="avi-dir"><small>Direction</small><b>{dir}</b></div>
-            <div className="avi-times">
-              {!d.in_service ? <span className="avi-off">Service terminé</span>
-                : d.live?.length ? d.live.slice(0, 2).map((m: number, j: number) => <span key={j} className="avi-min">{m <= 1 ? 'À l’approche' : <>{m}<small>min</small></>}</span>)
-                : <span className="avi-freq">Toutes les {d.headway_min} min</span>}
-            </div>
-          </div>)))}
-        {b.departures[0]?.stops && <div className="avi-thermo">
-          {b.departures[0].stops.map((s: any, i: number) => <div key={i} className={'avi-st' + (s.here ? ' here' : '')} style={{ ['--c' as any]: b.departures[0].color }}><i /><span>{s.name}</span></div>)}
-        </div>}
-      </main>
+      <AviRows b={b} />
+      {api && <AviAds api={api} stop={stop} token={q.get('token')} />}
       <footer className={'avi-msg ' + (b.messages[0]?.severity ?? '')}>
         {b.messages.length ? <div className="avi-scroll">{b.messages.map((m: any, i: number) => <span key={i}><b>{m.line ? 'Ligne ' + m.line + ' · ' : ''}{m.title}</b> {m.message}</span>)}</div>
           : <span>Trafic normal sur l’ensemble du réseau · Payez avec votre Go Pass ou Corail Pay</span>}
       </footer>
     </div>
   );
+}
+
+// Prochains passages : si toutes les lignes ne tiennent pas à l'écran, elles défilent par pages
+// (8 s chacune, indicateur 1/3) ; le thermomètre suit la ligne affichée, avec tous les arrêts lisibles.
+function AviRows({ b }: { b: any }) {
+  const rows: { d: any; dir: string; k: number }[] = b.departures.flatMap((d: any) => d.directions.map((dir: string, k: number) => ({ d, dir, k })));
+  const box = useRef<HTMLDivElement>(null);
+  const [per, setPer] = useState(4);
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const fit = () => { const h = el.clientHeight; const rowH = Math.max(64, Math.min(110, window.innerHeight * 0.11)); setPer(Math.max(1, Math.floor((h + 10) / (rowH + 10)))); };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  const pages = Math.max(1, Math.ceil(rows.length / per));
+  useEffect(() => { if (pages < 2) { setPage(0); return; } const t = setInterval(() => setPage((p) => (p + 1) % pages), 8000); return () => clearInterval(t); }, [pages]);
+  const shown = rows.slice((page % pages) * per, (page % pages) * per + per);
+  const tl = shown[0]?.d ?? b.departures[0];
+  return (
+    <main className="avi-main">
+      <div className="avi-rows" ref={box}>
+        {!rows.length && <p className="avi-none">Aucune ligne en service à cette station.</p>}
+        {shown.map(({ d, dir, k }) => (
+          <div className="avi-row" key={d.line_id + k}>
+            <span className="avi-line" style={{ background: d.color }}>{d.code}</span>
+            <div className="avi-dir"><small>Direction</small><b title={dir}>{dir}</b></div>
+            <div className="avi-times">
+              {!d.in_service ? <span className="avi-off">Service terminé</span>
+                : d.live?.length ? d.live.slice(0, 2).map((m: number, j: number) => <span key={j} className="avi-min">{m <= 1 ? 'À l’approche' : <>{m}<small>min</small></>}</span>)
+                : <span className="avi-freq">Toutes les {d.headway_min} min</span>}
+            </div>
+          </div>))}
+      </div>
+      {pages > 1 && <div className="avi-pages" aria-label={`Page ${page % pages + 1} sur ${pages}`}>
+        {Array.from({ length: pages }, (_, i) => <i key={i} className={i === page % pages ? 'on' : ''} />)}<span>{page % pages + 1}/{pages}</span></div>}
+      {tl?.stops?.length > 0 && <div className="avi-thermo-wrap">
+        <span className="avi-line sm" style={{ background: tl.color }}>{tl.code}</span>
+        <div className="avi-thermo" style={{ ['--n' as any]: tl.stops.length }}>
+          {tl.stops.map((s: any, i: number) => <div key={i} className={'avi-st' + (s.here ? ' here' : '') + (i % 2 ? ' dn' : ' up')} style={{ ['--c' as any]: tl.color }}><i /><span>{s.name}</span></div>)}
+        </div></div>}
+    </main>
+  );
+}
+
+// Bandeau d'annonces de la station : écran enregistré (code d'équipement) → diffusions comptées ;
+// affichage public sans code → annonces de la ville, sans comptage.
+function AviAds({ api, stop, token }: { api: Api; stop: string; token: string | null }) {
+  return token ? <AviAdsDevice api={api} token={token} /> : <AviAdsPublic api={api} stop={stop} />;
+}
+function AviAdsDevice({ api, token }: { api: Api; token: string }) {
+  const { ad } = useAdRotation(api, token, null);
+  return ad ? <aside className="avi-ad"><AdSlide ad={ad} compact /></aside> : null;
+}
+function AviAdsPublic({ api, stop }: { api: Api; stop: string }) {
+  const [ads, setAds] = useState<Ad[]>([]); const [i, setI] = useState(0);
+  useEffect(() => { const load = () => api.rpc('stop_playlist', { p_stop: stop }).then((r: any) => setAds(r?.ads ?? [])).catch(() => {}); load();
+    const t = setInterval(load, 60000); return () => clearInterval(t); }, [stop]);
+  const ad = ads.length ? ads[i % ads.length] : null;
+  useEffect(() => { if (!ad) return; const t = setTimeout(() => setI((x) => x + 1), Math.max(3, ad.duration_s) * 1000); return () => clearTimeout(t); }, [i, ad?.id]);
+  return ad ? <aside className="avi-ad"><AdSlide ad={ad} compact /></aside> : null;
 }
 
 createRoot(document.getElementById('root')!).render(<Board />);
