@@ -293,7 +293,26 @@ function Users() {
       { key: 'company_name', label: 'Compagnie' }, { key: 'phone', label: 'Téléphone' }]}
     fields={[{ key: 'full_name', label: 'Nom' }, { key: 'phone', label: 'Téléphone' },
       { key: 'role', label: 'Rôle', type: 'select', options: enumOpts(ROLE_LABEL), required: true },
-      { key: 'company_id', label: 'Compagnie', type: 'select', options: opts(companies), help: 'Obligatoire sauf super admin et voyageur' }]} />;
+      { key: 'company_id', label: 'Compagnie', type: 'select', options: opts(companies), help: 'Obligatoire sauf super admin et voyageur' }]}
+    extra={(r) => <ResetLink userId={r.id} />} />;
+}
+
+// Mot de passe oublié côté administrateur : lien de réinitialisation à usage unique, sans e-mail
+function ResetLink({ userId }: { userId: string }) {
+  const { api } = useApp();
+  const act = useAction();
+  const [link, setLink] = useState<string | null>(null);
+  return (
+    <div className="reset-link">
+      <h4>Mot de passe</h4>
+      <p className="muted"><small>Générez un lien de réinitialisation à usage unique et transmettez-le à la personne (SMS, WhatsApp). Elle y choisit son nouveau mot de passe.</small></p>
+      {!link ? <button type="button" className="btn" onClick={async () => {
+        const r: any = await act(() => api.invoke!('admin-recovery-link', { user_id: userId }));
+        if (r?.link) setLink(r.link); }}>Générer un lien de réinitialisation</button>
+        : <div className="row-inp"><input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Lien de réinitialisation" />
+          <button type="button" className="btn primary" onClick={() => { navigator.clipboard?.writeText(link); }}>Copier</button></div>}
+    </div>
+  );
 }
 
 function Journal() {

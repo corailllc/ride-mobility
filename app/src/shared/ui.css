@@ -172,3 +172,7 @@ tr.click:hover td { background: #f6faf6; }
 .co-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; margin-bottom: 14px; border-radius: 12px; background: #eef4ee; border: 1px solid #cfe3d1; }
 .co-pick label { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .co-pick select { padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+.reset-link { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e3e6e8; display: grid; gap: 8px; }
+.reset-link h4 { margin: 0; }
+.reset-link .row-inp { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.reset-link input { padding: 8px 10px; border-radius: 8px; border: 1px solid #cfd5d9; font-size: 12px; }
