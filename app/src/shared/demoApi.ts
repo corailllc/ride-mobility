@@ -165,11 +165,14 @@ export async function createDemoApi(): Promise<Api> {
     // Les paiements de la démo partent vers le compte marchand Corail Pay de TEST
     // (Ride Mobility Congo · CG 977 62 9385), via la fonction serveur corail-pay-demo.
     async checkout(id) {
-      const p = (await service(`select amount, purpose from payments where id = $1`, [id]))[0];
+      const p = (await service(`select amount, purpose, currency as currency_code from payments where id = $1`, [id]))[0];
       if (!p) throw new Error('Paiement introuvable');
+      // Le compte de test Corail Pay est en XAF : un montant en XOF (parité 1:1) ou en dollars
+      // (≈ 600 FCFA, conversion indicative de démo) est converti pour la session de test.
+      const xaf = p.currency_code === 'USD' ? Math.round(Number(p.amount) * 600) : Number(p.amount);
       try {
         const r = await fetch(DEMO_PAY, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: DEMO_KEY },
-          body: JSON.stringify({ action: 'create', amount: Number(p.amount), label: PURPOSE[p.purpose] ?? p.purpose, ref: id,
+          body: JSON.stringify({ action: 'create', amount: xaf, label: (PURPOSE[p.purpose] ?? p.purpose) + (p.currency_code === 'USD' ? ` (${Number(p.amount).toFixed(2)} $)` : ''), ref: id,
             return_url: location.origin + location.pathname }) });
         const j = await r.json();
         if (r.ok && j.url) return { url: j.url, session: j.id, external: true };

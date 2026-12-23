@@ -16,6 +16,10 @@ create table auth.users (id uuid primary key default gen_random_uuid(), email te
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
+-- Rôle de l'appel (comme Supabase) : sans utilisateur, la base locale agit comme le serveur
+create function auth.role() returns text language sql stable as
+  $$ select case when nullif(current_setting('request.jwt.claim.sub', true), '') is null then 'service_role' else 'authenticated' end $$;
+grant execute on function auth.role() to anon, authenticated;
 `);
 for (const f of fs.readdirSync(R + 'migrations').sort()) await db.exec(fs.readFileSync(R + 'migrations/' + f, 'utf8'));
 await db.exec(`grant usage on schema public to anon, authenticated;
@@ -72,7 +76,7 @@ await as(pax, async () => {
 const fare = async (mode, km, mn) => Number((await q(`select quote_fare($1,null,$2,$3,$4) f`, [OUESSO, mode, km, mn]))[0].f);
 ok(await fare('bus', 0, 0) === 150, 'billet bus 150 XAF');
 ok(await fare('taxi', 2, 5) === 1000, 'taxi court = minimum 1 000 XAF');
-ok(await fare('taxi', 10, 25) === 2625, 'taxi 10 km / 25 min = 2 625 XAF');
+ok(await fare('taxi', 10, 25) === 2650, 'taxi 10 km / 25 min = 2 625 XAF arrondi à 2 650 (50 FCFA près)');
 
 // Admin compagnie : voit sa flotte, ne peut pas toucher Corail Pay ni les tarifs de ville
 await as(adm, async () => {
@@ -286,7 +290,9 @@ ok((await q(`select count(*)::int n from lines where city_id = $1 and mode = 'bu
   ok(r.flight_number === 'AF886' && r.flight_status === 'scheduled' && Number(r.fare_breakdown.airport_fee) === 500, `course aéroport avec vol ${r.flight_number}, supplément ${r.fare_breakdown.airport_fee} FCFA`);
   await q(`select set_flight_status($1, 'landed', now())`, [r.id]);
   const v = (await q(`select flight_status, driver_notice, pickup_at from v_rides where id = $1`, [r.id]))[0];
-  ok(v.flight_status === 'landed' && /atterri/.test(v.driver_notice) && v.pickup_at, 'vol atterri : avis au chauffeur et heure de prise en charge'); }
+  ok(v.flight_status === 'landed' && /atterri/.test(v.driver_notice) && v.pickup_at, 'vol atterri : avis au chauffeur et heure de prise en charge');
+  let refused = false; try { await as(pax, () => q(`select set_flight_status($1, 'cancelled')`, [r.id])); } catch { refused = true; }
+  ok(refused, 'un voyageur ne peut pas modifier l’état du vol'); }
 const ABJ = '00000000-0000-0000-0000-00000000b0a1';
 const abl = await q(`select mode::text m, count(*)::int n from lines where city_id = $1 and company_id = '00000000-0000-0000-0000-00000000a0e1' group by 1 order by 1`, [ABJ]);
 const nb = Object.fromEntries(abl.map((r) => [r.m, r.n]));

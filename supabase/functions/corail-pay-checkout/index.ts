@@ -24,10 +24,30 @@ Deno.serve(async (req) => {
   const user = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-  const { payment_id, return_url } = await req.json();
+  const { payment_id, return_url, action } = await req.json();
   // Lecture avec les droits du voyageur : il ne peut payer que ses propres intentions
   const { data: pay, error } = await user.from('payments').select('*').eq('id', payment_id).single();
   if (error || !pay) return json({ error: 'Paiement introuvable' }, 404);
+  const keyFor = (c: string) => Deno.env.get(`CORAIL_PAY_API_KEY_${c}`) ?? (c === 'XAF' ? Deno.env.get('CORAIL_PAY_API_KEY') : undefined);
+
+  // Vérification au retour de la page de paiement (filet de sécurité si la notification
+  // serveur de Corail Pay n'est pas encore configurée) : on lit l'état de la session et on
+  // délivre le titre si elle est payée. confirm_payment est idempotente.
+  if (action === 'verify') {
+    if (pay.status !== 'pending') return json({ status: pay.status });
+    if (!pay.provider_ref) return json({ status: 'pending' });
+    const k = keyFor(String(pay.currency ?? 'XAF').toUpperCase());
+    if (!k) return json({ status: 'pending' });
+    const rs = await fetch(`${API}/checkout/sessions/${encodeURIComponent(pay.provider_ref)}`, { headers: { Authorization: `Bearer ${k}` } });
+    const sb = await rs.json().catch(() => ({}));
+    const ss = sb.data ?? sb;
+    if (rs.ok && ss.paymentStatus === 'paid') {
+      const { error: e } = await admin.rpc('confirm_payment', { p_payment: pay.id, p_provider_ref: pay.provider_ref, p_success: true });
+      if (e) return json({ error: e.message }, 400);
+      return json({ status: 'succeeded' });
+    }
+    return json({ status: 'pending', session: ss.status ?? null });
+  }
   if (pay.status !== 'pending') return json({ error: 'Paiement déjà traité' }, 409);
 
   if (pay.company_id) {
@@ -38,7 +58,7 @@ Deno.serve(async (req) => {
   // Devise de règlement : XAF (Congo, compte CG 977 62 9385). Clé par devise :
   // CORAIL_PAY_API_KEY = compte XAF ; un futur pays dans une autre devise aura sa propre clé.
   const cur = String(pay.currency ?? 'XAF').toUpperCase();
-  const key = Deno.env.get(`CORAIL_PAY_API_KEY_${cur}`) ?? (cur === 'XAF' ? Deno.env.get('CORAIL_PAY_API_KEY') : undefined);
+  const key = keyFor(cur);
   if (!key) return json({ error: `Corail Pay n’est pas encore configuré pour la devise ${cur}` }, 503);
   const amount = ZERO_DECIMAL.has(cur) ? String(Math.round(Number(pay.amount))) : Number(pay.amount).toFixed(2);
   const back = return_url || 'https://corailllc.github.io/ride-mobility/app/passenger/';

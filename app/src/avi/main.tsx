@@ -15,6 +15,7 @@ function Board() {
   const [now, setNow] = useState(new Date());
   const [stops, setStops] = useState<any[]>([]);
   useEffect(() => { getApi().then(setApi); const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  const [pickCity, setPickCity] = useState('Brazzaville');
   useEffect(() => {
     if (!api) return;
     const tok = q.get('token');
@@ -26,9 +27,15 @@ function Board() {
     const load = () => api.rpc('avi_board', { p_stop: stop }).then(setB).catch(() => {});
     load(); const t = setInterval(load, 20000); return () => clearInterval(t);
   }, [api, stop]);
-  if (!stop) return (
-    <div className="dv-setup"><h1>Écran d’information voyageurs</h1><p>Choisissez la station affichée par cet écran.</p>
-      <div className="avi-pick">{stops.map((s) => <button key={s.id} onClick={() => { history.replaceState(null, '', '?stop=' + s.id); setStop(s.id); }}>{s.name} · {s.city_name}</button>)}</div></div>);
+  if (!stop) {
+    const cities = [...new Set(stops.map((s) => s.city_name))].sort();
+    const shown = stops.filter((s) => s.city_name === (pickCity || cities[0])).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    return (
+      <div className="dv-setup"><h1>Écran d’information voyageurs</h1><p>Choisissez la ville puis la station affichée par cet écran.</p>
+        <select className="avi-city" value={pickCity || cities[0] || ''} onChange={(e) => setPickCity(e.target.value)} aria-label="Ville">
+          {cities.map((c) => <option key={c}>{c}</option>)}</select>
+        <div className="avi-pick">{shown.map((s) => <button key={s.id} onClick={() => { history.replaceState(null, '', '?stop=' + s.id); setStop(s.id); }}>{s.name}</button>)}</div></div>);
+  }
   if (!b) return <div className="dv-boot">Chargement…</div>;
   return (
     <div className="avi">

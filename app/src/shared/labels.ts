@@ -53,8 +53,9 @@ export const isCfa = (c = CUR) => c === 'XAF' || c === 'XOF';
 export const money = (n: number | null | undefined, cur?: string | null) => {
   const c = cur || CUR;
   if (n == null) return '—';
-  if (isCfa(c)) return new Intl.NumberFormat('fr-FR').format(Math.round(Number(n))) + ' FCFA';
-  const v = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n));
+  // espace insécable normale : l'espace fine (U+202F) n'existe pas dans toutes les polices
+  if (isCfa(c)) return new Intl.NumberFormat('fr-FR').format(Math.round(Number(n))).replace(/\u202f/g, '\u00a0') + ' FCFA';
+  const v = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n)).replace(/\u202f/g, '\u00a0');
   return c === 'USD' ? v + ' $' : v + ' ' + c;
 };
 /** arrondi d'un prix calculé : 50 FCFA près pour le franc CFA, au cent pour les autres devises */

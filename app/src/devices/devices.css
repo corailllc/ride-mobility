@@ -6,3 +6,4 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 .dv-setup button { min-height: 48px; border-radius: 10px; border: 0; background: #3f9446; color: #fff; font-weight: 700; padding: 0 20px; cursor: pointer; }
 .dv-err { color: #ffb4a8; }
 .dv-link { background: none !important; color: #8fd394 !important; text-decoration: underline; }
+.avi-city { font-size: 18px; padding: 10px 14px; border-radius: 10px; margin: 0 auto 14px; display: block; min-width: 280px; }

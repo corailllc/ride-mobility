@@ -45,6 +45,8 @@ export interface Api {
   checkout(paymentId: string): Promise<{ url?: string; simulated?: boolean; session?: string; external?: boolean }>;
   /** Mode démo : état d'une session Corail Pay de test (paid, unpaid…) */
   paymentStatus?(session: string): Promise<string>;
+  /** production : au retour de Corail Pay, vérifie la session et délivre le titre si payée */
+  verifyPayment?(paymentId: string): Promise<string>;
   /** Mode démo : simule la réponse de Corail Pay */
   simulatePayment?(paymentId: string, success: boolean): Promise<void>;
   /** Appel d'une fonction serveur (Edge Function) */

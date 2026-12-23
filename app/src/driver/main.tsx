@@ -6,7 +6,7 @@ import './driver.css';
 import { AppRoot, useApp, useQuery, useAction, Badge } from '../shared/ui';
 import { Scanner } from '../shared/scanner';
 import { MapView } from '../shared/map';
-import { DRIVER_JOB, MODE_LABEL, money, time } from '../shared/labels';
+import { DRIVER_JOB, MODE_LABEL, money, time, setMoneyCurrency } from '../shared/labels';
 
 function App() {
   const { api, uid, profile } = useApp();
@@ -17,6 +17,10 @@ function App() {
   const live = (asg.data ?? []).find((a) => a.status === 'in_progress');
   const current = (asg.data ?? []).find((a) => a.id === (openId ?? live?.id));
   const mode = current?.vehicle_mode ?? me?.modes?.[0] ?? 'bus';
+  // Devise de la ville du véhicule (FCFA au Congo et en Côte d'Ivoire, dollar dans la région DMV)
+  const cityId = current?.city_id ?? asg.data?.[0]?.city_id;
+  const cur = useQuery((a) => cityId ? a.rpc('city_currency', { p_city: cityId }) : Promise.resolve(null), [cityId]).data as any;
+  setMoneyCurrency(typeof cur === 'string' ? cur : null);
 
   return (
     <div className={'drv mode-' + mode}>

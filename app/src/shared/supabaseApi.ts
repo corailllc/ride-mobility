@@ -60,9 +60,14 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
     async checkout(payment_id) {
       const { data, error } = await sb.functions.invoke('corail-pay-checkout', {
-        body: { payment_id, return_url: window.location.href },
+        // retour sur la page de l'app, sans ancre ni paramètres précédents
+        body: { payment_id, return_url: window.location.origin + window.location.pathname },
       });
       fail(error); return { url: data.checkout_url };
+    },
+    async verifyPayment(payment_id) {
+      const { data, error } = await sb.functions.invoke('corail-pay-checkout', { body: { payment_id, action: 'verify' } });
+      fail(error); return data?.status ?? 'pending';
     },
     async invoke(fn, body) { const { data, error } = await sb.functions.invoke(fn, { body }); fail(error); return data; },
     watch(tables, cb) {

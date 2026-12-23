@@ -23,6 +23,24 @@ export function AppRoot({ children, roles, appName, theme = 'light' }: {
   // Retour par le lien « mot de passe oublié » : on affiche le formulaire de nouveau mot de passe
   const [recovering, setRecovering] = useState(false);
   useEffect(() => api?.onRecovery?.(() => setRecovering(true)), [api]);
+  // Retour de la page de paiement Corail Pay (?paiement=ok&ref=…) : on vérifie la session
+  // et on délivre le titre sans attendre la notification serveur, puis on nettoie l'adresse.
+  const [payNote, setPayNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!api || !uid) return;
+    const q = new URLSearchParams(location.search); const st = q.get('paiement'), ref = q.get('ref');
+    if (!st || !ref) return;
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (st !== 'ok') { setPayNote('Paiement annulé : rien n’a été débité.'); return; }
+    setPayNote('Vérification du paiement Corail Pay…');
+    const check = async (n: number): Promise<void> => {
+      const r = await api.verifyPayment?.(ref).catch(() => 'pending');
+      if (r === 'succeeded') { setPayNote('✓ Paiement confirmé : votre titre est disponible.'); setTick((t) => t + 1); }
+      else if (n > 0) { await new Promise((ok) => setTimeout(ok, 4000)); return check(n - 1); }
+      else setPayNote('Paiement en cours de confirmation par Corail Pay : votre titre apparaîtra dès réception.');
+    };
+    check(5);
+  }, [api, uid]);
   useEffect(() => {
     if (!api || !uid) { setProfile(null); return; }
     api.select('v_profiles', { eq: { id: uid } }).then((r) => setProfile(r[0] ?? null));
@@ -35,6 +53,7 @@ export function AppRoot({ children, roles, appName, theme = 'light' }: {
   return (
     <C.Provider value={ctx}>
       <ToastHost>
+        {payNote && <div className="pay-note" role="status" onClick={() => setPayNote(null)}>{payNote}</div>}
         {recovering ? <Login roles={roles} appName={appName} theme={theme} startMode="reset" onDone={() => setRecovering(false)} />
           : !uid || !profile ? <Login roles={roles} appName={appName} theme={theme} />
           : !allowed ? <Denied appName={appName} roles={roles} />
