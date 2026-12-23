@@ -149,3 +149,6 @@ begin
   return jsonb_build_object('booking_id', b.id, 'pnr', b.pnr, 'total', total, 'payment', to_jsonb(pay), 'seat', seat);
 end $$;
 
+
+-- Fonctions internes (déclencheurs, aide) : non appelables depuis l'API
+revoke execute on function ad_needs_review(), notify_on_ride(), notify_on_payout(), device_city(devices) from public, anon, authenticated;
