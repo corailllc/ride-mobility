@@ -75,7 +75,7 @@ function AviRows({ b }: { b: any }) {
   const pages = Math.max(1, Math.ceil(rows.length / per));
   useEffect(() => { if (pages < 2) { setPage(0); return; } const t = setInterval(() => setPage((p) => (p + 1) % pages), 8000); return () => clearInterval(t); }, [pages]);
   const shown = rows.slice((page % pages) * per, (page % pages) * per + per);
-  const tl = shown[0]?.d ?? b.departures[0];
+  const tl = shown[0] ?? b.departures[0];
   return (
     <main className="avi-main">
       <div className="avi-rows" ref={box}>
