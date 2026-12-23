@@ -7,7 +7,7 @@ import {
 } from '../shared/ui';
 import { MapView } from '../shared/map';
 import { StopsPage, RouteEditor, NetworkMap, STATUS, MODE_OPTS, fareFields, fareCols, passFields, passCols } from '../shared/network';
-import { useCompany, livePoints, OpsRoom, Devices, Partners, Intercity, Stations, Ads, Billing, Accounting, Marketing } from './modules';
+import { useCompany, pickCompany, livePoints, OpsRoom, Devices, Partners, Intercity, Stations, Ads, Billing, Accounting, Marketing } from './modules';
 import { MODES, MODE_LABEL, ENERGY_LABEL, STATUS_LABEL, ROLE_LABEL, money, dateTime, time, today, PURPOSE_LABEL } from '../shared/labels';
 
 const NAV: NavItem[] = [
@@ -43,9 +43,17 @@ function App() {
     equipements: Devices, partenaires: Partners, stations: Stations, 'grandes-lignes': Intercity, regie: Ads,
     marketing: Marketing, facturation: Billing, comptabilite: Accounting,
   };
+  const { cid, isSuper, companies } = useCompany();
+  if (!cid) return <div className="muted pad">Chargement…</div>;
   if (page === 'salle') return <OpsRoom />;
   const Page = P[page] ?? Dashboard;
-  return <ConsoleLayout product="Console compagnie" subtitle={profile?.company_name} nav={NAV} route={page}><Page /></ConsoleLayout>;
+  const cur = companies.find((c: any) => c.id === cid);
+  return <ConsoleLayout product="Console compagnie" subtitle={isSuper ? (cur?.name ?? '') + ' · super administrateur' : profile?.company_name} nav={NAV} route={page}>
+    {isSuper && <div className="co-pick"><label>Compagnie pilotée
+      <select value={cid} onChange={(e) => pickCompany(e.target.value)} aria-label="Compagnie pilotée">
+        {companies.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <small className="muted">Super administrateur : vous pilotez toutes les compagnies et toutes les villes.</small></div>}
+    <Page key={cid} /></ConsoleLayout>;
 }
 
 // ---------------------------------------------------------------------
@@ -385,5 +393,5 @@ function Revenue() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <AppRoot roles={['company_admin', 'dispatcher']} appName="Console compagnie"><App /></AppRoot>,
+  <AppRoot roles={['company_admin', 'dispatcher', 'super_admin']} appName="Console compagnie"><App /></AppRoot>,
 );

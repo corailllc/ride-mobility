@@ -9,13 +9,20 @@ import {
   money, dateTime, time, duration,
 } from '../shared/labels';
 
+// Super administrateur : il choisit la compagnie à piloter (toutes villes, tous pays) ;
+// le choix est gardé sur l'appareil. Les droits de la base lui donnent déjà accès à tout.
+const PICK_KEY = 'ride-console-company';
+export const pickedCompany = () => { try { return localStorage.getItem(PICK_KEY); } catch { return null; } };
+export const pickCompany = (id: string) => { try { localStorage.setItem(PICK_KEY, id); } catch { /* stockage indisponible */ } location.reload(); };
 export function useCompany() {
   const { profile } = useApp();
-  const cid: string = profile!.company_id;
+  const isSuper = profile!.role === 'super_admin';
+  const all = useQuery((a) => isSuper ? a.select('companies', { order: 'name' }) : Promise.resolve([]), [isSuper], ['companies']).data;
+  const cid: string = isSuper ? (pickedCompany() && all?.some((c) => c.id === pickedCompany()) ? pickedCompany()! : all?.[0]?.id) : profile!.company_id;
   const links = useQuery((a) => a.select('company_cities', { eq: { company_id: cid } }), [cid], ['company_cities']).data;
   const ids = (links ?? []).map((l) => l.city_id);
   const cities = useQuery((a) => ids.length ? a.select('v_cities', { in: { id: ids }, order: 'name' }) : Promise.resolve([]), [ids.join()], ['cities']).data;
-  return { cid, cities: links ? cities : null, isAdmin: profile!.role === 'company_admin' };
+  return { cid, cities: links ? cities : null, isAdmin: profile!.role === 'company_admin' || isSuper, isSuper, companies: all ?? [] };
 }
 
 const liveColor = (v: any) => v.mode === 'taxi' ? (v.ride_status ? '#c2571a' : '#2f7fc1') : MODE_COLOR[v.mode] ?? '#3f9446';
