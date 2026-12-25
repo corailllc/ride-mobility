@@ -120,3 +120,4 @@
 .stats4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .stats4 small { display: block; color: #aab6ad; } .stats4 b { font-size: 22px; }
 .sw { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
+.sw input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: #ff2f8e; }
