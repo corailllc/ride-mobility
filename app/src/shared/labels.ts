@@ -43,7 +43,9 @@ export const DEVICE_LABEL: Record<string, string> = {
 };
 export const CHANNEL_LABEL: Record<string, string> = { app: 'App', tpe: 'TPE', kiosk: 'Borne', cash: 'Espèces', account: 'En compte' };
 export const CLIENT_KIND: Record<string, string> = { venue: 'Partenaire (hôtel, restaurant…)', business: 'Entreprise', public: 'Administration', advertiser: 'Annonceur' };
-export const duration = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`;
+export const duration = (min: number) => min < 60 ? `${Math.round(min)} min` : `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`;
+/** Nombre à la française (virgule décimale) */
+export const num = (n: number | string | null | undefined, d = 1) => n == null || n === '' ? '—' : Number(n).toLocaleString('fr-FR', { maximumFractionDigits: d });
 
 // Devise courante (celle de la ville choisie) : FCFA sans centimes (XAF, XOF), dollar au cent
 let CUR = 'XAF';
@@ -65,3 +67,19 @@ export const dateTime = (s?: string | null) =>
 export const time = (s?: string | null) =>
   s ? new Date(s).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—';
 export const today = () => new Date().toISOString().slice(0, 10);
+
+// Assurances, accidents, profil de risque
+export const RISK_LABEL: Record<string, string> = { A: 'Risque faible', B: 'Risque modéré', C: 'Risque élevé', D: 'Risque très élevé' };
+export const SEVERITY_LABEL: Record<string, string> = { minor: 'Mineur', material: 'Dégâts matériels', injury: 'Blessés légers', serious: 'Grave' };
+export const FAULT_LABEL: Record<string, string> = { driver: 'Chauffeur responsable', third_party: 'Tiers responsable', shared: 'Responsabilité partagée', unknown: 'À déterminer' };
+export const CLAIM_LABEL: Record<string, string> = { none: 'Pas de déclaration', to_declare: 'À déclarer', declared: 'Déclaré', in_review: 'En instruction', accepted: 'Accepté', refused: 'Refusé', paid: 'Indemnisé' };
+export const POLICY_KIND: Record<string, string> = { rc: 'Responsabilité civile', tous_risques: 'Tous risques', passagers: 'Passagers transportés', flotte: 'Flotte', autre: 'Autre' };
+export const APPROVAL_LABEL: Record<string, string> = { pending: 'À valider', approved: 'Validé', rejected: 'Refusé' };
+export const APP_STATUS: Record<string, string> = { draft: 'Brouillon', submitted: 'En vérification', needs_info: 'Complément demandé', approved: 'Validée', rejected: 'Refusée' };
+/** Date courte (jour/mois/année) depuis une chaîne « AAAA-MM-JJ », un horodatage ou un objet Date */
+export function fmtDate(x: unknown): string {
+  if (!x) return '—';
+  const s = x instanceof Date ? x.toISOString() : String(x);
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(s) ? s + 'T12:00:00' : s);
+  return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('fr-FR');
+}

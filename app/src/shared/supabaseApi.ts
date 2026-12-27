@@ -76,6 +76,19 @@ export function createSupabaseApi(url: string, key: string): Api {
       fail((await sb.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: false })).error);
       return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
     },
+    async uploadPrivate(file, bucket) {
+      const ext = (file.name.split('.').pop() ?? 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const { data: u } = await sb.auth.getUser();
+      const path = `${u.user?.id ?? 'anonyme'}/${crypto.randomUUID()}.${ext}`;
+      fail((await sb.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: false })).error);
+      return `${bucket}/${path}`;
+    },
+    async fileUrl(ref) {
+      if (!ref || /^(data:|https?:)/.test(ref)) return ref || null;
+      const i = ref.indexOf('/'); if (i < 0) return null;
+      const r = await sb.storage.from(ref.slice(0, i)).createSignedUrl(ref.slice(i + 1), 3600);
+      return r.data?.signedUrl ?? null;
+    },
     async verifyPayment(payment_id) {
       const { data, error } = await sb.functions.invoke('corail-pay-checkout', { body: { payment_id, action: 'verify' } });
       fail(error); return data?.status ?? 'pending';

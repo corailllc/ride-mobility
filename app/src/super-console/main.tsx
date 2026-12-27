@@ -250,7 +250,7 @@ function CorailPay() {
   return (
     <section className="page">
       <Resource title="Intégration Corail Pay" intro="Compte marchand Corail Pay de chaque compagnie. Les clés API ne sont jamais saisies ici : elles sont stockées dans les secrets du serveur."
-        view="v_corail_pay" table="corail_pay_accounts" order="company_name" canDelete={false}
+        view="v_corail_pay" table="corail_pay_accounts" pk="company_id" order="company_name" canDelete={false}
         cols={[{ key: 'company_name', label: 'Compagnie' }, { key: 'merchant_id', label: 'Identifiant marchand' },
           { key: 'environment', label: 'Environnement', render: (r) => <Badge v={r.environment} /> },
           { key: 'fee_percent', label: 'Commission', render: (r) => r.fee_percent + ' %' },

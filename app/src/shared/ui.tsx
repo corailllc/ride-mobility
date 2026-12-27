@@ -180,7 +180,7 @@ function Denied({ appName, roles }: { appName: string; roles: string[] }) {
 // téléphone pour un démarrage instantané ; les données personnelles restent en mémoire seulement.
 const QC = new Map<string, { data: any; at: number }>();
 const INFLIGHT = new Map<string, Promise<any>>();
-const PERSIST = /'(cities|countries|stops|v_stops|v_lines|lines|v_line_stops|line_stops|transfers|fare_policies|intercity_routes|v_line_templates|v_line_template_stops|v_pass_products|toll_points)'/;
+const PERSIST = /["'`](cities|countries|stops|v_stops|v_lines|lines|v_line_stops|line_stops|transfers|fare_policies|intercity_routes|v_line_templates|v_line_template_stops|v_pass_products|toll_points)["'`]/;
 const LS = 'ride-qc-v1:';
 function qcGet(k: string) {
   const m = QC.get(k); if (m) return m.data;
@@ -325,6 +325,8 @@ export function Form({ fields, initial, onSubmit, submitLabel = 'Enregistrer', o
       else if (f.type === 'datetime') x = x ? new Date(x).toISOString() : null;
       else if (x === '' && f.type !== 'text' && f.type !== 'textarea') x = null;
       else if (x === '') x = null;
+      // nouvelle ligne : un champ facultatif laissé vide garde la valeur par défaut de la base
+      if (x === null && !(initial as any)?.id && !(initial as any)?.[f.key]) continue;
       out[f.key] = x;
     }
     try { await onSubmit(out); } finally { setBusy(false); }
@@ -371,31 +373,31 @@ export const enumOpts = (map: Record<string, string>, keys?: readonly string[]) 
   (keys ?? Object.keys(map)).map((k) => ({ value: k, label: map[k] }));
 
 /** Page standard : liste + création + édition + suppression d'une table */
-export function Resource({ title, intro, view, table, cols, fields, filter, defaults, canEdit = true, canCreate = true, canDelete = true, extra, order, desc, toolbar }: {
+export function Resource({ title, intro, view, table, cols, fields, filter, defaults, canEdit = true, canCreate = true, canDelete = true, extra, order, desc, toolbar, pk = 'id' }: {
   title: string; intro?: string; view: string; table: string; cols: Col[]; fields: Field[];
   filter?: Row; defaults?: Row; canEdit?: boolean; canCreate?: boolean; canDelete?: boolean;
-  extra?: (r: Row, close: () => void) => React.ReactNode; order?: string; desc?: boolean; toolbar?: React.ReactNode;
+  extra?: (r: Row, close: () => void) => React.ReactNode; order?: string; desc?: boolean; toolbar?: React.ReactNode; pk?: string;
 }) {
   const act = useAction();
   const { api } = useApp();
   const { data, reload } = useQuery((a) => a.select(view, { eq: filter, order, desc }), [JSON.stringify(filter)], [table]);
   const [edit, setEdit] = useState<Row | null>(null);
   const save = async (v: Row) => {
-    const r = await act(() => edit!.id
-      ? api.update(table, { id: edit!.id }, v)
+    const r = await act(() => edit![pk] && !(pk !== 'id' && edit!.__new)
+      ? api.update(table, { [pk]: edit![pk] }, v)
       : api.insert(table, { ...defaults, ...v }), 'Enregistré');
     if (r) { setEdit(null); reload(); }
   };
   const del = async () => {
     if (!confirm('Supprimer définitivement cet élément ?')) return;
-    const r = await act(() => api.remove(table, { id: edit!.id }).then(() => true), 'Supprimé');
+    const r = await act(() => api.remove(table, { [pk]: edit![pk] }).then(() => true), 'Supprimé');
     if (r) { setEdit(null); reload(); }
   };
   return (
     <section className="page">
       <header className="page-head">
         <div><h1>{title}</h1>{intro && <p className="muted">{intro}</p>}</div>
-        <div className="row">{toolbar}{canCreate && <button className="btn primary" onClick={() => setEdit({ ...defaults })}>+ Ajouter</button>}</div>
+        <div className="row">{toolbar}{canCreate && <button className="btn primary" onClick={() => setEdit({ ...defaults, __new: true })}>+ Ajouter</button>}</div>
       </header>
       <Table rows={data} cols={cols} onRow={canEdit ? setEdit : undefined} />
       {edit && (

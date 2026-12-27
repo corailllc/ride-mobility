@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { useApp, useQuery, useAction, Badge } from '../shared/ui';
-import { MODE_LABEL, MODE_COLOR, money, time, duration } from '../shared/labels';
+import { MODE_LABEL, MODE_COLOR, money, time, duration , num } from '../shared/labels';
 
 const ICON: Record<string, string> = { taxi: '🚕', bus: '🚌', train: '🚆', autocar: '🚍', navette: '⛴', tram: '🚊' };
 const mins = (a: string, b: string) => (new Date(b).getTime() - new Date(a).getTime()) / 60000;
@@ -150,7 +150,7 @@ function Book({ it, from, to, first, last, onBack, onPay, onDone }: { it: any; f
             <div className="tl-time"><b>{time(l.departs_at)}</b><small>{time(l.arrives_at)}</small></div>
             <div className="tl-body"><b>{ICON[l.mode]} {l.operator ?? MODE_LABEL[l.mode]}{l.line_code ? ' · ligne ' + l.line_code : ''}{l.class_name ? ' · ' + l.class_name : ''}</b>
               <small>{l.from_label} → {l.to_label}</small>
-              <small>{l.distance_km ? Number(l.distance_km).toFixed(1) + ' km · ' : ''}{duration(mins(l.departs_at, l.arrives_at))}{l.checkin_min ? ` · présentation ${l.checkin_min} min avant` : ''}</small></div>
+              <small>{l.distance_km ? num(l.distance_km) + ' km · ' : ''}{duration(mins(l.departs_at, l.arrives_at))}{l.checkin_min ? ` · présentation ${l.checkin_min} min avant` : ''}</small></div>
             <div className="tl-price">{money(l.price)}</div>
           </li>))}
       </ol>

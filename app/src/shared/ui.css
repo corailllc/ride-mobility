@@ -200,3 +200,16 @@ tr.click:hover td { background: #f6faf6; }
 .ad-prev-wrap { margin-top: 12px; }
 .ad-prev-wrap .row select { padding: 8px 10px; border-radius: 8px; }
 .po-approved { color: #2f7d3a; font-weight: 700; } .po-pending { color: #b7791f; font-weight: 700; } .po-rejected { color: #c0392b; font-weight: 700; }
+.docf { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1.5px dashed #b9c6bd; border-radius: 12px; cursor: pointer; background: #fff; }
+.docf.ok { border-style: solid; border-color: #3f9446; background: #f1f8f2; }
+.docf-ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #e7eee9; font-weight: 800; flex: none; }
+.docf.ok .docf-ic { background: #3f9446; color: #fff; }
+.docf-t { display: grid; gap: 2px; min-width: 0; } .docf-t small { color: #5d6b63; }
+.docv { display: grid; gap: 4px; text-decoration: none; color: inherit; width: 132px; }
+.docv img, .docv-ph { width: 132px; height: 92px; object-fit: cover; border-radius: 8px; border: 1px solid #d4ddd7; display: grid; place-items: center; background: #eef2ef; font-size: 12px; color: #4b5a52; }
+.docv.none span { width: 132px; height: 92px; border-radius: 8px; border: 1px dashed #d4ddd7; display: grid; place-items: center; color: #9aa69f; font-size: 12px; }
+.docv small { font-size: 11px; color: #5d6b63; }
+.docs-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.grade { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 8px; font-weight: 900; color: #fff; }
+.grade-A { background: #2f7d3a; } .grade-B { background: #6f9a2a; } .grade-C { background: #c9821a; } .grade-D { background: #c0392b; }
+.lvl-critical { color: #c0392b; font-weight: 700; } .lvl-warning { color: #b7791f; font-weight: 700; }

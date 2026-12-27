@@ -6,7 +6,8 @@ import './driver.css';
 import { AppRoot, useApp, useQuery, useAction, Badge } from '../shared/ui';
 import { Scanner } from '../shared/scanner';
 import { MapView } from '../shared/map';
-import { DRIVER_JOB, MODE_LABEL, money, time, setMoneyCurrency, currentCurrency } from '../shared/labels';
+import { DRIVER_JOB, MODE_LABEL, money, time, setMoneyCurrency, currentCurrency, RISK_LABEL, SEVERITY_LABEL, APP_STATUS, num } from '../shared/labels';
+import { DocField } from '../shared/docs';
 
 type Tab = 'drive' | 'earn' | 'rides' | 'account';
 const TABS: [Tab, string, string][] = [['drive', '◉', 'Conduire'], ['earn', '＄', 'Gains'], ['rides', '☰', 'Courses'], ['account', '☺', 'Compte']];
@@ -15,6 +16,12 @@ const TABS: [Tab, string, string][] = [['drive', '◉', 'Conduire'], ['earn', '�
 // navigation, notes, gains, historique, mode destination, bouton SOS. Les métiers bus, navette et train
 // gardent leur écran de service (ligne arrêt par arrêt, validation des Go Pass).
 function App() {
+  const { profile } = useApp();
+  if (profile && profile.role !== 'driver') return <Enroll />;
+  return <DriverApp />;
+}
+
+function DriverApp() {
   const { uid } = useApp();
   const me = useQuery((a) => a.select('drivers', { eq: { id: uid! } }), [uid], ['drivers']).data?.[0];
   const since = new Date(); since.setHours(0, 0, 0, 0);
@@ -112,9 +119,11 @@ function Drive({ me, asg, cityId, reload }: { me: any; asg: any; cityId?: string
   const dest: [number, number] | null = me?.dest_lat != null ? [me.dest_lat, me.dest_lng] : null;
   // Mode destination : seulement les courses qui rapprochent le chauffeur de sa destination
   const fits = (r: any) => !dest || !here || km([r.dropoff_lat, r.dropoff_lng], dest) < km(here, dest) - 0.5;
-  const offer = online && !mine ? all.find((r) => r.status === 'requested' && r.mode === asg.vehicle_mode && !gone.has(r.id) && fits(r)) : undefined;
+  const offer = online && !mine ? all.find((r) => r.status === 'requested' && r.mode === asg.vehicle_mode && (!asg.city_id || r.city_id === asg.city_id) && !gone.has(r.id) && fits(r)) : undefined;
   const todayDone = all.filter((r) => r.driver_id === uid && r.status === 'completed' && new Date(r.completed_at).toDateString() === new Date().toDateString());
-  const today = todayDone.reduce((s, r) => s + Number(r.quoted_amount) + Number(r.tip ?? 0), 0);
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const earnToday = useQuery((x) => x.select('driver_earnings', { eq: { driver_id: uid! }, gte: { earned_at: t0.toISOString() } }), [uid], ['driver_earnings']).data ?? [];
+  const today = earnToday.reduce((s, e) => s + Number(e.net), 0);
   // Dès qu'une course se termine, on propose de noter le voyageur
   const last = useRef<string | null>(null);
   useEffect(() => {
@@ -173,7 +182,7 @@ function Offer({ r, here, onAccept, onDecline }: { r: any; here: [number, number
         <svg viewBox="0 0 60 60" className="ring"><circle cx="30" cy="30" r="26" className="bg" /><circle cx="30" cy="30" r="26" className="fg" strokeDasharray={C} strokeDashoffset={C * (1 - left / OFFER_S)} /><text x="30" y="36">{Math.max(0, left)}</text></svg>
         <div><small>{MODE_LABEL[r.mode] ?? 'Course'}{r.scheduled_at ? ` · réservée pour ${time(r.scheduled_at)}` : ''}</small>
           <b className="offer-amt">{money(r.quoted_amount, r.currency_code)}</b>
-          <small>{r.passenger_score ? `★ ${r.passenger_score} · ` : ''}{r.distance_km} km{toPick != null ? ` · client à ${toPick < 1 ? Math.round(toPick * 1000) + ' m' : toPick.toFixed(1) + ' km'}` : ''}</small></div>
+          <small>{r.passenger_score ? `★ ${r.passenger_score} · ` : ''}{num(r.distance_km)} km{toPick != null ? ` · client à ${toPick < 1 ? Math.round(toPick * 1000) + ' m' : num(toPick) + ' km'}` : ''}</small></div>
       </div>
       <ol className="route"><li><i className="g" />{r.pickup_label}</li><li><i className="r" />{r.dropoff_label}</li></ol>
       {(r.fare_breakdown?.tolls ?? []).length > 0 && <small className="muted">Péage inclus {money(r.fare_breakdown.toll_total, r.currency_code)} (reversé à vous)</small>}
@@ -190,6 +199,8 @@ function RideSheet({ r, a, reload }: { r: any; a: any; reload: () => void }) {
   const { api } = useApp();
   const act = useAction();
   const step = async (s: string, msg: string) => { await act(() => api.rpc('advance_ride', { p_ride: r.id, p_status: s }), msg); reload(); };
+  // le bloc TPE reste affiché après l'encaissement pour montrer « Paiement accepté »
+  const [keepTpe] = useState(!r.payment_id);
   const toDrop = r.status === 'in_progress';
   const [lat, lng] = toDrop ? [r.dropoff_lat, r.dropoff_lng] : [r.pickup_lat, r.pickup_lng];
   const cancel = async () => { if (confirm('Annuler la course ? Le client sera prévenu.')) step('cancelled', 'Course annulée'); };
@@ -204,7 +215,7 @@ function RideSheet({ r, a, reload }: { r: any; a: any; reload: () => void }) {
         <a className="btn" target="_blank" rel="noreferrer" href={`https://waze.com/ul?ll=${lat},${lng}&navigate=yes`}>Waze</a>
         <a className="btn" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/directions?route=${r.pickup_lat},${r.pickup_lng};${r.dropoff_lat},${r.dropoff_lng}`}>Plan</a>
       </div>
-      <p className="muted"><small>{r.distance_km} km · {money(r.quoted_amount, r.currency_code)}
+      <p className="muted"><small>{num(r.distance_km)} km · {money(r.quoted_amount, r.currency_code)}
         {(r.fare_breakdown?.tolls ?? []).length > 0 && <> · péage {money(r.fare_breakdown.toll_total, r.currency_code)}</>}
         {Number(r.fare_breakdown?.airport_fee) > 0 && <> · supplément aéroport</>}{r.paid_on_account ? ' · facturée au partenaire' : ''}</small></p>
       {r.flight_number && <div className={'flight ' + (r.flight_status ?? '')}>
@@ -217,7 +228,7 @@ function RideSheet({ r, a, reload }: { r: any; a: any; reload: () => void }) {
       {r.status === 'accepted' && <button className="big-btn" onClick={() => step('arrived', 'Client prévenu de votre arrivée')}>Je suis arrivé</button>}
       {r.status === 'arrived' && <button className="big-btn" onClick={() => step('in_progress', 'Course démarrée')}>Démarrer la course</button>}
       {r.status === 'in_progress' && <button className="big-btn" onClick={() => step('completed', 'Course terminée')}>Terminer la course</button>}
-      {!r.payment_id && !r.paid_on_account && a.tpe_id && <TpeSale a={a} purpose="ride" ride={r} label="Encaisser (TPE Corail Pay)" />}
+      {keepTpe && !r.paid_on_account && a.tpe_id && <TpeSale a={a} purpose="ride" ride={r} label="Encaisser (TPE Corail Pay)" />}
       {r.status !== 'in_progress' && <button className="btn ghost" onClick={cancel}>Annuler la course</button>}
     </div>
   );
@@ -254,6 +265,7 @@ function Sos({ ride, here, onClose }: { ride?: any; here: [number, number] | nul
   const act = useAction();
   const nums = EMERGENCY[currentCurrency() ?? 'XAF'] ?? EMERGENCY.XAF;
   const [sent, setSent] = useState(false);
+  const [acc, setAcc] = useState(false);
   return (
     <div className="overlay" onClick={onClose}><div className="sheet sos" onClick={(e) => e.stopPropagation()}>
       <b>Sécurité</b>
@@ -261,6 +273,8 @@ function Sos({ ride, here, onClose }: { ride?: any; here: [number, number] | nul
         if (await act(() => api.rpc('raise_safety_alert', { p_kind: 'sos', p_lat: here?.[0] ?? null, p_lng: here?.[1] ?? null, p_note: null, p_ride: ride?.id ?? null }), 'Alerte envoyée à la régulation avec votre position')) setSent(true); }}>
         {sent ? '✓ Régulation alertée' : 'Alerter la régulation'}</button>
       <div className="nav-row">{nums.map(([l, n]) => <a key={n} className="btn" href={'tel:' + n}>{l} · {n}</a>)}</div>
+      <button className="btn" onClick={() => setAcc(true)}>Déclarer un accident</button>
+      {acc && <AccidentForm ride={ride} here={here} onDone={onClose} />}
       <button className="btn" onClick={async () => { await act(() => api.rpc('raise_safety_alert', { p_kind: 'incident', p_lat: here?.[0] ?? null, p_lng: here?.[1] ?? null, p_note: 'Signalé depuis l’app chauffeur', p_ride: ride?.id ?? null }), 'Incident signalé'); onClose(); }}>Signaler un incident</button>
       {ride && <small className="muted">Course en cours : {ride.pickup_label} → {ride.dropoff_label}</small>}
       <button className="btn ghost" onClick={onClose}>Fermer</button>
@@ -292,7 +306,7 @@ function History({ rows }: { rows: any[] }) {
       <h1>Mes courses</h1>
       {!done.length && !rows.length && <div className="empty">Aucune course pour l’instant.</div>}
       {done.map((r) => <div key={r.id} className="hist">
-        <div><b>{r.pickup_label} → {r.dropoff_label}</b><small>{new Date(r.requested_at).toLocaleDateString('fr-FR')} {time(r.requested_at)} · {r.distance_km} km
+        <div><b>{r.pickup_label} → {r.dropoff_label}</b><small>{new Date(r.requested_at).toLocaleDateString('fr-FR')} {time(r.requested_at)} · {num(r.distance_km)} km
           {r.driver_rating ? ` · note reçue ★ ${r.driver_rating}` : ''}{Number(r.tip) > 0 ? ` · pourboire ${money(r.tip, r.currency_code)}` : ''}</small></div>
         <div className="hist-r"><b>{money(r.quoted_amount, r.currency_code)}</b><Badge v={r.status} /></div></div>)}
       {rows.filter((a) => a.vehicle_mode !== 'taxi' && a.vehicle_mode !== 'scooter').length > 0 && <><h2>Services du jour</h2>
@@ -325,6 +339,7 @@ function Account({ me, mode, cityId }: { me: any; mode: string; cityId?: string 
         <div><small>Courses (7 j)</small><b>{st?.rides_week ?? 0}</b></div>
         <div><small>En ligne aujourd’hui</small><b>{st?.online_hours_today ?? 0} h</b></div>
       </section>
+      <RiskCard />
       <section className="card"><h2>Mode destination</h2>
         {me?.dest_lat != null ? <><p>Vous ne recevez que les courses qui vous rapprochent de <b>{me.dest_label}</b>.</p>
           <button className="btn" onClick={() => saveDest(true)}>Désactiver</button></>
@@ -583,6 +598,146 @@ function TpeSale({ a, purpose, ride, label }: { a: any; purpose: 'ticket' | 'rid
   );
 }
 
+// Déclaration d'accident (photos, tiers, procès-verbal) : la régulation est alertée et la fiche part à l'assureur
+function AccidentForm({ ride, here, onDone }: { ride?: any; here: [number, number] | null; onDone: () => void }) {
+  const { api } = useApp();
+  const act = useAction();
+  const [f, setF] = useState<any>({ severity: 'material', at_fault: 'unknown', injuries: 0, photos: [] as string[] });
+  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  return (
+    <div className="acc-form">
+      <label className="field">Gravité<select value={f.severity} onChange={set('severity')}>{Object.entries(SEVERITY_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+      <label className="field">Ce qui s’est passé<textarea rows={3} value={f.description ?? ''} onChange={set('description')} placeholder="Lieu, circonstances, dégâts" /></label>
+      <label className="field">Autre véhicule ou personne impliquée<input value={f.third ?? ''} onChange={set('third')} placeholder="Immatriculation, nom, assurance" /></label>
+      <div className="row-inp"><label className="field">Blessés<input type="number" min={0} value={f.injuries} onChange={set('injuries')} /></label>
+        <label className="field">N° de procès-verbal<input value={f.police ?? ''} onChange={set('police')} /></label></div>
+      <label className="field">Responsabilité (selon vous)<select value={f.at_fault} onChange={set('at_fault')}>
+        <option value="unknown">Je ne sais pas</option><option value="third_party">L’autre partie</option><option value="shared">Partagée</option><option value="driver">Moi</option></select></label>
+      {[0, 1, 2].map((i) => <DocField key={i} label={'Photo ' + (i + 1)} value={f.photos[i]} accept="image/*" bucket="driver-docs"
+        onChange={(r) => { const p = [...f.photos]; p[i] = r; setF({ ...f, photos: p }); }} />)}
+      <button className="big-btn danger" disabled={!f.description} onClick={async () => {
+        if (await act(() => api.rpc('report_accident', { p_severity: f.severity, p_description: f.description, p_lat: here?.[0] ?? null, p_lng: here?.[1] ?? null,
+          p_third_party: f.third || null, p_police: f.police || null, p_injuries: Number(f.injuries) || 0, p_photos: f.photos.filter(Boolean), p_ride: ride?.id ?? null, p_at_fault: f.at_fault }),
+          'Accident déclaré : la régulation est prévenue')) onDone();
+      }}>Envoyer la déclaration</button>
+      <small className="muted">En cas de blessé, appelez d’abord les secours.</small>
+    </div>
+  );
+}
+
+// Indice de sécurité du chauffeur (profil de risque) avec ce qui le fait baisser
+const FACTOR_L: Record<string, string> = { accidents: 'Accidents (12 mois)', incidents: 'Incidents signalés', note: 'Note des voyageurs', annulations: 'Courses annulées', acceptation: 'Demandes refusées', permis: 'Validité du permis', experience: 'Bonus d’expérience' };
+function RiskCard() {
+  const { uid } = useApp();
+  const r = useQuery((a) => a.select('v_driver_risk', { eq: { driver_id: uid! } }), [uid], ['accidents', 'ride_requests']).data?.[0];
+  if (!r) return null;
+  const f = Object.entries(r.factors ?? {}).filter(([k, v]) => Number(v) > 0 && k !== 'experience');
+  return (
+    <section className="card risk">
+      <h2>Indice de sécurité</h2>
+      <div className="risk-h"><span className={'grade grade-' + r.risk_grade}>{r.risk_grade}</span>
+        <div><b>{r.risk_score} / 100 · {RISK_LABEL[r.risk_grade]}</b><small>{r.is_new ? 'Nouveau chauffeur : l’indice s’affinera avec vos premières courses.' : `${r.rides_total} courses · ${r.accidents_12m} accident(s) sur 12 mois`}</small></div></div>
+      {f.length > 0 ? <ul className="risk-f">{f.map(([k, v]) => <li key={k}>{FACTOR_L[k] ?? k} <b>−{String(v)}</b></li>)}</ul>
+        : <p className="muted"><small>Aucun point retiré. Continuez ainsi !</small></p>}
+      <small className="muted">L’indice tient compte des accidents, des incidents, de la note des voyageurs, des annulations et de la validité du permis. Il est partagé avec votre compagnie et l’assureur de la flotte.</small>
+    </section>
+  );
+}
+
+// Inscription d'un nouveau chauffeur, comme sur Lyft : profil, permis, véhicule, pièces, vérification
+const STEPS = ['Compagnie', 'Identité', 'Permis', 'Véhicule', 'Pièces', 'Envoi'];
+function Enroll() {
+  const { api, uid, profile } = useApp();
+  const act = useAction();
+  const q = useQuery((a) => a.select('driver_applications', { eq: { user_id: uid! } }), [uid], ['driver_applications']);
+  const app = q.data?.[0];
+  const [step, setStep] = useState(0);
+  const [f, setF] = useState<any>(null);
+  const cities = useQuery((a) => a.select('cities', { eq: { status: 'active' }, order: 'name' }), []).data ?? [];
+  const cur = f ?? app ?? { full_name: profile?.full_name ?? '', phone: profile?.phone ?? '', city_id: profile?.city_id ?? '', modes: ['taxi'], vehicle_source: 'company', docs: {} };
+  const ops = (useQuery((a) => cur.city_id ? a.rpc('list_operators', { p_city: cur.city_id }, { set: true }) : Promise.resolve([]), [cur.city_id]).data ?? []) as any[];
+  const up = (patch: any) => setF({ ...cur, ...patch });
+  const set = (k: string) => (e: any) => up({ [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const doc = (k: string) => (r: string) => up({ docs: { ...(cur.docs ?? {}), [k]: r } });
+  const FIELDS = ['company_id', 'city_id', 'modes', 'full_name', 'phone', 'birth_date', 'license_no', 'license_category', 'license_expiry', 'years_driving',
+    'vehicle_source', 'vehicle_plate', 'vehicle_model', 'vehicle_year', 'insurer', 'insurance_policy', 'insurance_expiry', 'docs', 'consent_background', 'consent_terms'];
+  const save = async () => {
+    const row: any = Object.fromEntries(FIELDS.map((k) => [k, cur[k] === '' || cur[k] === undefined ? null : cur[k]]).filter(([k, v]) => v !== null || app?.[k as string] != null));
+    row.consent_background = !!cur.consent_background; row.consent_terms = !!cur.consent_terms; row.docs = cur.docs ?? {};
+    if (row.years_driving != null) row.years_driving = Number(row.years_driving); if (row.vehicle_year != null) row.vehicle_year = Number(row.vehicle_year);
+    if (app) await api.update('driver_applications', { id: app.id }, row); else await api.insert('driver_applications', { ...row, user_id: uid, status: 'draft' });
+    setF(null); q.reload();
+    return true;
+  };
+  const next = async () => { if (await act(save)) setStep((s) => Math.min(STEPS.length - 1, s + 1)); };
+  if (q.loading) return <div className="pad muted">Chargement…</div>;
+  if (app && ['submitted', 'approved', 'rejected'].includes(app.status)) return (
+    <div className="drv"><main className="drv-body enroll">
+      <img src={new URL('../shared/assets/ride-icon.png', import.meta.url).href} alt="" style={{ height: 44 }} />
+      <h1>{app.status === 'approved' ? 'Bienvenue chez RIDE !' : app.status === 'rejected' ? 'Candidature non retenue' : 'Dossier en vérification'}</h1>
+      <ol className="timeline">
+        <li className="done">Dossier envoyé{app.submitted_at ? ' le ' + new Date(app.submitted_at).toLocaleDateString('fr-FR') : ''}</li>
+        <li className={app.status === 'submitted' ? 'now' : 'done'}>Vérification du permis, des pièces et des antécédents</li>
+        <li className={app.status === 'approved' ? 'done' : ''}>Validation par la compagnie et activation du compte</li>
+      </ol>
+      <p className="muted">{app.status === 'approved' ? 'Votre compte chauffeur est actif. Rechargez l’app pour prendre votre premier service.' : app.status === 'rejected' ? (app.review_note ?? 'La compagnie n’a pas retenu votre candidature.') : 'La compagnie vous répond en général sous 48 heures. Vous recevrez un SMS.'}</p>
+      {app.status === 'approved' && <button className="big-btn" onClick={() => location.reload()}>Ouvrir l’app chauffeur</button>}
+      <button className="btn ghost" onClick={() => api.signOut()}>Se déconnecter</button>
+    </main></div>);
+  return (
+    <div className="drv"><main className="drv-body enroll">
+      <div className="row-h"><h1>Devenir chauffeur RIDE</h1><button className="btn sm" onClick={() => api.signOut()}>Quitter</button></div>
+      {app?.status === 'needs_info' && <p className="notice warn">La compagnie demande un complément : {app.review_note}</p>}
+      <div className="steps" aria-label={`Étape ${step + 1} sur ${STEPS.length}`}>{STEPS.map((s, i) => <button key={s} className={i === step ? 'on' : i < step ? 'done' : ''} onClick={() => setStep(i)}>{s}</button>)}</div>
+      {step === 0 && <section className="card">
+        <label className="field">Ville<select value={cur.city_id ?? ''} onChange={set('city_id')}><option value="">Choisir…</option>{cities.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="field">Compagnie<select value={cur.company_id ?? ''} onChange={set('company_id')}><option value="">Choisir…</option>{ops.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+        <label className="field">Je veux conduire<select value={cur.modes?.[0] ?? 'taxi'} onChange={(e) => up({ modes: [e.target.value] })}>
+          {['taxi', 'scooter', 'bus', 'navette', 'autocar'].map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}</select></label>
+      </section>}
+      {step === 1 && <section className="card">
+        <label className="field">Nom complet (comme sur la pièce d’identité)<input value={cur.full_name ?? ''} onChange={set('full_name')} /></label>
+        <label className="field">Téléphone<input type="tel" value={cur.phone ?? ''} onChange={set('phone')} /></label>
+        <label className="field">Date de naissance (21 ans minimum)<input type="date" value={cur.birth_date ?? ''} onChange={set('birth_date')} /></label>
+      </section>}
+      {step === 2 && <section className="card">
+        <label className="field">N° de permis<input value={cur.license_no ?? ''} onChange={set('license_no')} /></label>
+        <div className="row-inp"><label className="field">Catégorie<input value={cur.license_category ?? ''} onChange={set('license_category')} placeholder="B, D…" /></label>
+          <label className="field">Années de conduite<input type="number" value={cur.years_driving ?? ''} onChange={set('years_driving')} /></label></div>
+        <label className="field">Valable jusqu’au<input type="date" value={cur.license_expiry ?? ''} onChange={set('license_expiry')} /></label>
+        <DocField label="Permis · recto" value={cur.docs?.license_front} onChange={doc('license_front')} accept="image/*" />
+        <DocField label="Permis · verso" value={cur.docs?.license_back} onChange={doc('license_back')} accept="image/*" />
+      </section>}
+      {step === 3 && <section className="card">
+        <label className="field">Véhicule<select value={cur.vehicle_source} onChange={set('vehicle_source')}>
+          <option value="company">Je conduirai un véhicule de la compagnie</option><option value="fleet_owner">Je conduirai le véhicule d’un propriétaire</option><option value="own">J’ai mon propre véhicule</option></select></label>
+        {cur.vehicle_source === 'own' && <>
+          <div className="row-inp"><label className="field">Immatriculation<input value={cur.vehicle_plate ?? ''} onChange={set('vehicle_plate')} /></label>
+            <label className="field">Année<input type="number" value={cur.vehicle_year ?? ''} onChange={set('vehicle_year')} /></label></div>
+          <label className="field">Marque et modèle<input value={cur.vehicle_model ?? ''} onChange={set('vehicle_model')} /></label>
+          <DocField label="Carte grise" value={cur.docs?.registration} onChange={doc('registration')} />
+          <div className="row-inp"><label className="field">Assureur<input value={cur.insurer ?? ''} onChange={set('insurer')} /></label>
+            <label className="field">N° de police<input value={cur.insurance_policy ?? ''} onChange={set('insurance_policy')} /></label></div>
+          <label className="field">Assurance valable jusqu’au<input type="date" value={cur.insurance_expiry ?? ''} onChange={set('insurance_expiry')} /></label>
+          <DocField label="Attestation d’assurance" value={cur.docs?.insurance} onChange={doc('insurance')} />
+        </>}
+      </section>}
+      {step === 4 && <section className="card">
+        <DocField label="Pièce d’identité" value={cur.docs?.id_card} onChange={doc('id_card')} accept="image/*" />
+        <DocField label="Photo de profil (visage bien visible)" value={cur.docs?.selfie} onChange={doc('selfie')} accept="image/*" hint="Elle sera montrée aux voyageurs" />
+        <DocField label="Casier judiciaire (facultatif)" value={cur.docs?.record} onChange={doc('record')} />
+      </section>}
+      {step === 5 && <section className="card">
+        <label className="sw"><input type="checkbox" checked={!!cur.consent_background} onChange={set('consent_background')} /> J’accepte la vérification de mon permis, de mes pièces et de mes antécédents.</label>
+        <label className="sw"><input type="checkbox" checked={!!cur.consent_terms} onChange={set('consent_terms')} /> J’accepte les conditions des chauffeurs partenaires et la charte de sécurité.</label>
+        <button className="big-btn" onClick={async () => { if (!(await act(save))) return; if (await act(() => api.rpc('submit_driver_application'), 'Dossier envoyé à la compagnie')) q.reload(); }}>Envoyer mon dossier</button>
+      </section>}
+      {step < 5 && <button className="big-btn" onClick={next}>Continuer</button>}
+      <small className="muted">Vos informations sont enregistrées à chaque étape : vous pouvez reprendre plus tard.</small>
+    </main></div>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
-  <AppRoot roles={['driver']} appName="RIDE Chauffeur" theme="dark"><App /></AppRoot>,
+  <AppRoot roles={['driver', 'passenger']} appName="RIDE Chauffeur" theme="dark"><App /></AppRoot>,
 );

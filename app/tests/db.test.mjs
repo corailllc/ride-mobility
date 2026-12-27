@@ -150,7 +150,9 @@ await as(tx, async () => {
   const r = (await q(`select * from accept_ride($1,$2)`, [ride.id, txa]))[0];
   ok(r.status === 'accepted' && r.driver_id === tx, 'course acceptée');
   ok((await q(`select full_name from profiles where id=$1`, [pax]))[0]?.full_name === 'Voyageur', 'chauffeur voit le nom du client');
-  await q(`select advance_ride($1,'completed')`, [ride.id]);
+  let skip = false; try { await q(`select advance_ride($1,'completed')`, [ride.id]); } catch { skip = true; }
+  ok(skip, 'course : impossible de passer directement à « terminée »');
+  for (const st of ['arrived', 'in_progress', 'completed']) await q(`select advance_ride($1,$2)`, [ride.id, st]);
   await q(`select report_position((select vehicle_id from assignments where id=$1), 1.61, 16.05, 80)`, [txa]);
 });
 ok((await q(`select status from ride_requests where id=$1`, [ride.id]))[0].status === 'completed', 'course terminée');
@@ -185,7 +187,7 @@ await db.exec(`set role anon`);
 const ks = (await q(`select kiosk_status($1) s`, [dev.kiosk.token]))[0].s;
 ok(ks[0].status === 'accepted' && ks[0].call_sign === 'RI-02' && ks[0].eta_min >= 2, `écran de la borne : taxi ${ks[0].call_sign}, arrivée ${ks[0].eta_min} min`);
 await db.exec(`reset role`);
-await as(tx, async () => { await q(`select advance_ride((select id from ride_requests where source='kiosk'),'completed')`); });
+await as(tx, async () => { for (const st of ['arrived', 'in_progress', 'completed']) await q(`select advance_ride((select id from ride_requests where source='kiosk'),$1)`, [st]); });
 
 // TPE dans le bus : ticket papier puis lecture du code
 await db.exec(`insert into devices (company_id, type, label, vehicle_id, token_hash) values ($1, 'tpe', 'TPE RB-001', (select id from vehicles where fleet_number='RB-001'), 'x')`.replace('$1', `'${COMPANY}'`));
@@ -294,7 +296,12 @@ ok((await q(`select count(*)::int n from lines where city_id = $1 and mode = 'bu
   let refused = false; try { await as(pax, () => q(`select set_flight_status($1, 'cancelled')`, [r.id])); } catch { refused = true; }
   ok(refused, 'un voyageur ne peut pas modifier l’état du vol'); }
 // Rémunération des chauffeurs
-{ const D = (await q(`select id from drivers where 'taxi' = any (modes) order by id limit 1`))[0].id; // un chauffeur de taxi
+{ await q(`update ride_requests set status = 'cancelled' where passenger_id = $1 and scheduled_at is null and status in ('requested', 'accepted', 'arrived', 'in_progress')`, [pax]);
+  let twice = false; await as(pax, () => q(`select * from request_ride($1, 'taxi', 'A', -4.2589, 15.2836, 'B', -4.2766, 15.2662)`, [BZV]));
+  try { await as(pax, () => q(`select * from request_ride($1, 'taxi', 'A', -4.2589, 15.2836, 'B', -4.2766, 15.2662)`, [BZV])); } catch { twice = true; }
+  ok(twice, 'une seule course en cours à la fois par voyageur');
+  await q(`update ride_requests set status = 'cancelled' where passenger_id = $1 and status = 'requested'`, [pax]);
+  const D = (await q(`select id from drivers where 'taxi' = any (modes) order by id limit 1`))[0].id; // un chauffeur de taxi
   const ride = (await as(pax, () => q(`select * from request_ride($1, 'taxi', 'Poto-Poto', -4.2589, 15.2836, 'CHU', -4.2766, 15.2662)`, [BZV])))[0];
   await q(`update ride_requests set status = 'accepted', driver_id = $2 where id = $1`, [ride.id, D]);
   await q(`update ride_requests set status = 'completed' where id = $1`, [ride.id]);
@@ -330,6 +337,85 @@ ok((await q(`select count(*)::int n from lines where city_id = $1 and mode = 'bu
     const r = await q(`select * from search_trips($1, $2, $3)`, [await city('Mossendjo'), PNR, day]);
     if (r.length) br = r; }
   ok(br && br.length > 0, `branche Mbinda : Mossendjo → Pointe-Noire, ${br?.[0]?.duration_min} min, ${br?.[0]?.price} XAF`); }
+// Corrections de l'audit
+{ const r = (await q(`select id, driver_id from ride_requests where status = 'completed' and passenger_id = $1 and driver_id is not null limit 1`, [pax]))[0];
+  let badTip = false; try { await as(pax, () => q(`select rate_driver($1, 5, 999999)`, [r.id])); } catch { badTip = true; }
+  ok(badTip, 'pourboire sans paiement refusé');
+  const before = Number((await q(`select coalesce(sum(net),0) s from driver_earnings where driver_id = $1 and kind = 'bonus'`, [r.driver_id]))[0].s);
+  const tp = (await as(pax, () => q(`select * from tip_driver($1, 500)`, [r.id])))[0];
+  ok(tp.status === 'pending', 'pourboire : paiement Corail Pay en attente');
+  ok(Number((await q(`select coalesce(sum(net),0) s from driver_earnings where driver_id = $1 and kind = 'bonus'`, [r.driver_id]))[0].s) === before, 'rien n’est crédité avant le paiement');
+  await q(`select confirm_payment($1, 'TIP-1', true)`, [tp.id]);
+  ok(Number((await q(`select coalesce(sum(net),0) s from driver_earnings where driver_id = $1 and kind = 'bonus'`, [r.driver_id]))[0].s) === before + 500, 'pourboire crédité au chauffeur après paiement');
+  const po = (await q(`select * from driver_payouts where status = 'pending' and account is not null limit 1`))[0];
+  if (po) { await as(adm, () => q(`select mark_payout($1, 'sent', 'X')`, [po.id])).catch(() => {});
+    let twice = false; try { await q(`select mark_payout($1, 'failed')`, [po.id]); } catch { twice = true; }
+    ok(twice, 'virement envoyé : ne peut plus repasser en échec ni être repayé'); }
+  const disp = await mk('disp@ride', 'Régulateur');
+  await q(`update profiles set role = 'dispatcher', company_id = $2 where id = $1`, [disp, COMPANY]);
+  const ad = (await q(`insert into ad_campaigns (company_id, title, media_type, headline, approval) values ($1, 'Test', 'text', 'Bonjour', 'pending') returning id`, [COMPANY]))[0].id;
+  let self = false; try { await as(disp, () => q(`update ad_campaigns set approval = 'approved' where id = $1`, [ad])); } catch { self = true; }
+  ok(self, 'un régulateur ne peut pas valider lui-même une annonce'); }
+
+// Propriétaires de flotte, enrôlement, assurances, accidents, profil de risque
+{ const own = await mk('proprio@x', 'Patrice Ibara'), cand = await mk('candidat@x', 'Junior Mpassi');
+  await as(own, () => q(`select become_fleet_owner('Ibara Transports', '+242 06 111 11 11', $1)`, [OUESSO]));
+  const ops = await as(own, () => q(`select * from list_operators($1)`, [OUESSO]));
+  ok(ops.some((o) => o.id === COMPANY), `opérateurs à Ouesso proposés au propriétaire : ${ops.map((o) => o.name).join(', ')}`);
+  const veh = (await as(own, () => q(`select * from submit_my_vehicle($1, $2, 'taxi', 'OU-777-AB', 'Toyota Corolla', 2021)`, [COMPANY, OUESSO])))[0];
+  ok(veh.approval === 'pending' && veh.status === 'out_of_service', `véhicule proposé en attente de validation (${veh.fleet_number})`);
+  let blocked = false; try { await q(`insert into assignments (company_id, driver_id, vehicle_id, starts_at, ends_at) values ($1,$2,$3, now(), now()+interval '1 hour')`, [COMPANY, tx, veh.id]); } catch { blocked = true; }
+  ok(blocked, 'véhicule non validé : affectation refusée');
+  let denied = false; try { await as(other, () => q(`select review_vehicle($1, true, 20)`, [veh.id])); } catch { denied = true; }
+  ok(denied, 'validation réservée à la compagnie');
+  await as(adm, () => q(`select review_vehicle($1, true, 20)`, [veh.id]));
+  ok((await q(`select approval, owner_share_pct::int s from vehicles where id = $1`, [veh.id]))[0].s === 20, 'véhicule validé, part propriétaire 20 %');
+  await as(own, () => q(`select add_my_policy($1, 'NSIA Assurances', 'POL-001', 'rc', current_date - 300, current_date + 12)`, [veh.id]));
+  const al = await as(own, () => q(`select * from v_compliance_alerts where vehicle_id = $1`, [veh.id]));
+  ok(al.some((a) => a.kind === 'insurance' && a.level === 'warning'), `alerte assurance à 12 jours visible du propriétaire : ${al.map((a) => a.title).join(' · ')}`);
+  ok((await q(`select compliance_notify() n`))[0].n >= 1 && (await q(`select compliance_notify() n`))[0].n === 0, 'alertes notifiées une seule fois');
+  // course faite avec son véhicule → recette du propriétaire
+  const a2 = (await q(`insert into assignments (company_id, driver_id, vehicle_id, starts_at, ends_at, status, started_at) values ($1,$2,$3, now(), now()+interval '4 hours', 'in_progress', now()) returning id`, [COMPANY, tx, veh.id]))[0].id;
+  const rr = (await q(`insert into ride_requests (city_id, passenger_id, mode, pickup_label, pickup_lat, pickup_lng, dropoff_label, dropoff_lat, dropoff_lng, quoted_amount, distance_km, status, driver_id, vehicle_id, company_id, completed_at) values ($1,$2,'taxi','A',1.61,16.05,'B',1.62,16.04,2000,2,'accepted',$3,$4,$5, now()) returning id`, [OUESSO, pax, tx, veh.id, COMPANY]))[0].id;
+  await q(`update ride_requests set status = 'completed', completed_at = now() where id = $1`, [rr]);
+  const rev = await as(own, () => q(`select sum(gross)::int g, sum(owner_share)::int s, sum(rides)::int n from vehicle_revenue(7, $1)`, [own]));
+  ok(rev[0].g === 2000 && rev[0].s === 400 && rev[0].n === 1, `recettes du véhicule : ${rev[0].g} FCFA, part propriétaire ${rev[0].s} FCFA`);
+  let leak = false; try { await as(other, () => q(`select * from vehicle_revenue(7, $1)`, [own])); } catch { leak = true; }
+  ok(leak, 'recettes d’un propriétaire invisibles pour les autres');
+  // accident déclaré par le chauffeur, puis profil de risque
+  await as(tx, () => q(`select report_accident('material', 'Accrochage au rond-point', 1.61, 16.05, 'Taxi tiers OU-12', 'PV-88', 0, '{}', null, 'driver')`));
+  const acc = (await q(`select * from accidents where driver_id = $1`, [tx]));
+  ok(acc.length === 1 && acc[0].vehicle_id === veh.id && acc[0].policy_id, 'accident enregistré avec le véhicule et sa police d’assurance');
+  ok((await q(`select count(*)::int n from safety_alerts where user_id = $1 and kind = 'accident'`, [tx]))[0].n === 1, 'régulation alertée de l’accident');
+  const ow = await as(own, () => q(`select * from accidents`));
+  ok(ow.length === 1, 'le propriétaire voit l’accident de son véhicule');
+  const rk = (await as(adm, () => q(`select * from v_driver_risk where driver_id = $1`, [tx])))[0];
+  ok(rk && rk.risk_score <= 85 && rk.accidents_12m === 1, `profil de risque du chauffeur : ${rk?.risk_score}/100, classe ${rk?.risk_grade}`);
+  const md = await as(own, () => q(`select * from my_vehicle_drivers(30)`));
+  ok(md.length === 1 && md[0].risk_grade, `le propriétaire voit la classe de risque de ses chauffeurs : ${md[0]?.full_name} ${md[0]?.risk_grade}`);
+  // enrôlement d'un chauffeur
+  await as(cand, () => q(`insert into driver_applications (user_id, company_id, city_id, modes, full_name, phone, birth_date, license_no, license_expiry, vehicle_source, vehicle_plate, vehicle_model, insurance_expiry, docs)
+    values ($1, $2, $3, '{taxi}', 'Junior Mpassi', '+242 06 222 22 22', '1995-04-02', 'CG-B-77777', current_date + 900, 'own', 'OU-888-CD', 'Hyundai Accent', current_date + 200,
+    '{"license_front":"x","id_card":"x","selfie":"x","registration":"x"}')`, [cand, COMPANY, OUESSO]));
+  await as(cand, () => q(`update driver_applications set docs = '{}' where user_id = $1`, [cand]));
+  let missingDocs = ''; try { await as(cand, () => q(`select submit_driver_application()`)); } catch (e) { missingDocs = e.message; }
+  ok(/photo du permis/.test(missingDocs) && /pièce d’identité/.test(missingDocs), `dossier incomplet expliqué : ${missingDocs}`);
+  await as(cand, () => q(`update driver_applications set docs = '{"license_front":"x","id_card":"x","selfie":"x","registration":"x"}' where user_id = $1`, [cand]));
+  let incomplete = false; try { await as(cand, () => q(`select submit_driver_application()`)); } catch (e) { incomplete = /consentements/.test(e.message); }
+  ok(incomplete, 'dossier sans consentement refusé');
+  await as(cand, () => q(`update driver_applications set consent_background = true, consent_terms = true where user_id = $1`, [cand]));
+  await as(cand, () => q(`select submit_driver_application()`));
+  let frozen = false; try { await as(cand, () => q(`update driver_applications set license_no = 'X' where user_id = $1 returning id`, [cand])).then((r) => { if (!r.length) frozen = true; }); } catch { frozen = true; }
+  ok(frozen, 'dossier envoyé : plus modifiable par le candidat');
+  const ap = (await q(`select id from driver_applications where user_id = $1`, [cand]))[0].id;
+  await as(adm, () => q(`select review_driver_application($1, 'approved', null)`, [ap]));
+  const pr = (await q(`select role::text r, company_id from profiles where id = $1`, [cand]))[0];
+  const dv = (await q(`select count(*)::int n from drivers where id = $1`, [cand]))[0].n;
+  const ve = (await q(`select approval, owner_id from vehicles where plate = 'OU-888-CD'`))[0];
+  ok(pr.r === 'driver' && pr.company_id === COMPANY && dv === 1 && ve?.owner_id === cand, 'candidature validée : compte chauffeur, rattachement et véhicule créés');
+  let self = false; try { await as(other, () => q(`update profiles set role = 'driver', company_id = $2 where id = $1`, [other, COMPANY])); } catch { self = true; }
+  ok(self, 'un utilisateur ne peut toujours pas se donner le rôle chauffeur lui-même'); }
+
 const ABJ = '00000000-0000-0000-0000-00000000b0a1';
 const abl = await q(`select mode::text m, count(*)::int n from lines where city_id = $1 and company_id = '00000000-0000-0000-0000-00000000a0e1' group by 1 order by 1`, [ABJ]);
 const nb = Object.fromEntries(abl.map((r) => [r.m, r.n]));

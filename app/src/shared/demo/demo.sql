@@ -146,3 +146,42 @@ update vehicles set last_seen_at = now() where company_id = '00000000-0000-0000-
 insert into assignments (company_id, driver_id, vehicle_id, starts_at, ends_at, status, started_at)
 select '00000000-0000-0000-0000-00000000a0e1', '00000000-0000-0000-0000-0000000000d9', id, now() - interval '1 hour', now() + interval '10 hours', 'in_progress', now() - interval '1 hour'
 from vehicles where fleet_number = 'CT-401' and company_id = '00000000-0000-0000-0000-00000000a0e1';
+
+-- Propriétaire de flotte, candidature chauffeur, assurances et accidents (démo)
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000f1', 'proprietaire@exemple.cg', '{"full_name":"Patrice Ibara"}'),
+ ('00000000-0000-0000-0000-0000000000e2', 'candidat@exemple.cg', '{"full_name":"Junior Mpassi"}');
+update profiles set phone = '+242 06 444 44 44', city_id = '00000000-0000-0000-0000-00000000b002' where id = '00000000-0000-0000-0000-0000000000f1';
+update profiles set phone = '+242 06 555 55 55', city_id = '00000000-0000-0000-0000-00000000b002' where id = '00000000-0000-0000-0000-0000000000e2';
+insert into fleet_owners (id, business_name, phone, city_id) values
+ ('00000000-0000-0000-0000-0000000000f1', 'Ibara Transports', '+242 06 444 44 44', '00000000-0000-0000-0000-00000000b002');
+update vehicles set owner_id = '00000000-0000-0000-0000-0000000000f1', owner_share_pct = 20, year = 2022, color = 'Blanc',
+       inspection_expiry = current_date + 20 where fleet_number in ('RT-101', 'RT-201');
+insert into vehicles (company_id, city_id, mode, fleet_number, plate, model, year, color, energy, capacity, status, owner_id, approval, submitted_at)
+values ('00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-00000000b002', 'taxi', 'P-003-BZ303R', 'BZ-303-RC', 'Toyota Corolla', 2020, 'Gris',
+        'hybrid', 4, 'out_of_service', '00000000-0000-0000-0000-0000000000f1', 'pending', now() - interval '1 day');
+insert into insurance_policies (company_id, vehicle_id, insurer, policy_no, kind, starts_on, ends_on)
+select v.company_id, v.id, 'NSIA Assurances Congo', 'FL-' || v.fleet_number, 'rc', current_date - 115, current_date + 250
+from vehicles v where v.fleet_number not in ('RT-101', 'RT-201') and v.approval = 'approved';
+insert into insurance_policies (company_id, vehicle_id, owner_id, insurer, policy_no, kind, starts_on, ends_on) values
+ ('00000000-0000-0000-0000-00000000a0c0', (select id from vehicles where fleet_number = 'RT-101'), '00000000-0000-0000-0000-0000000000f1', 'AGC Assurances', 'AGC-2026-0101', 'tous_risques', current_date - 353, current_date + 12),
+ ('00000000-0000-0000-0000-00000000a0c0', (select id from vehicles where fleet_number = 'RT-201'), '00000000-0000-0000-0000-0000000000f1', 'AGC Assurances', 'AGC-2025-0201', 'rc', current_date - 368, current_date - 3);
+insert into accidents (company_id, vehicle_id, driver_id, occurred_at, lat, lng, place, severity, at_fault, description, third_party, police_report_no, claim_status, claim_ref, status, reported_by, policy_id) values
+ ('00000000-0000-0000-0000-00000000a0c0', (select id from vehicles where fleet_number = 'RT-201'), '00000000-0000-0000-0000-0000000000d7', now() - interval '25 days', -4.7790, 11.8650,
+  'Pointe-Noire · rond-point Kassaï', 'material', 'driver', 'Accrochage en marche arrière avec un véhicule stationné, pare-chocs arrière abîmé.', 'Véhicule particulier PN-554-AB', 'PV-PN-2026-118',
+  'in_review', 'SIN-AGC-4471', 'open', '00000000-0000-0000-0000-0000000000d7', (select id from insurance_policies where policy_no = 'AGC-2025-0201')),
+ ('00000000-0000-0000-0000-00000000a0c0', (select id from vehicles where fleet_number = 'RT-101'), '00000000-0000-0000-0000-0000000000d6', now() - interval '3 days', -4.2690, 15.2830,
+  'Brazzaville · avenue de la Paix', 'material', 'third_party', 'Un deux-roues a percuté la portière avant droite à l’arrêt.', 'Moto taxi sans immatriculation', null,
+  'to_declare', null, 'open', '00000000-0000-0000-0000-0000000000d6', (select id from insurance_policies where policy_no = 'AGC-2026-0101'));
+insert into driver_applications (user_id, company_id, city_id, modes, full_name, phone, birth_date, license_no, license_category, license_expiry, years_driving,
+  vehicle_source, vehicle_plate, vehicle_model, vehicle_year, insurer, insurance_policy, insurance_expiry, docs, consent_background, consent_terms, status, submitted_at)
+values ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-00000000a0c0', '00000000-0000-0000-0000-00000000b002', '{taxi}', 'Junior Mpassi', '+242 06 555 55 55',
+  '1994-03-12', 'CG-B-88412', 'B', current_date + 900, 7, 'own', 'BZ-412-JM', 'Hyundai Accent', 2019, 'NSIA Assurances Congo', 'NSIA-AUTO-55120', current_date + 160,
+  '{"license_front":"demo","id_card":"demo","selfie":"demo","registration":"demo","insurance":"demo"}', true, true, 'submitted', now() - interval '5 hours');
+-- Historique de courses des taxis du propriétaire (recettes des 3 dernières semaines)
+insert into ride_requests (city_id, passenger_id, mode, pickup_label, pickup_lat, pickup_lng, dropoff_label, dropoff_lat, dropoff_lng,
+  quoted_amount, distance_km, status, driver_id, vehicle_id, company_id, requested_at, accepted_at, completed_at, driver_rating)
+select v.city_id, '00000000-0000-0000-0000-0000000000e1', 'taxi', 'Course ' || g, -4.27, 15.28, 'Destination', -4.26, 15.27,
+       (1000 + (g * 37 % 8) * 250), 4, 'completed', case when v.fleet_number = 'RT-101' then '00000000-0000-0000-0000-0000000000d6'::uuid else '00000000-0000-0000-0000-0000000000d7'::uuid end,
+       v.id, v.company_id, now() - make_interval(hours => g * 7 + 1), now() - make_interval(hours => g * 7 + 1), now() - make_interval(hours => g * 7), 4 + (g % 2)
+from vehicles v cross join generate_series(1, 70) g where v.fleet_number in ('RT-101', 'RT-201');

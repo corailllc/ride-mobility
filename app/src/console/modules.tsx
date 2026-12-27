@@ -259,7 +259,7 @@ export function Intercity() {
         { key: 'price_from', label: 'Dès', render: (r) => money(r.price_from) },
         { key: 'act', label: '', render: (r) => <div className="row">
           <button className="btn sm" onClick={(e) => { e.stopPropagation(); setCls(r); }}>Classes</button>
-          <button className="btn sm" onClick={(e) => { e.stopPropagation(); setGen({ route: r, from: new Date().toISOString().slice(0, 10), days: 30, times: '07:00', weekdays: [1, 2, 3, 4, 5, 6, 7] }); }}>Horaires</button></div> }]} />
+          <button className="btn sm" onClick={(e) => { e.stopPropagation(); setGen({ route: r, from: new Date().toISOString().slice(0, 10), days: 30, times: '07:00', weekdays: ['1', '2', '3', '4', '5', '6', '7'] }); }}>Horaires</button></div> }]} />
       <div className="grid2">
         <div className="card"><h2>Prochains départs</h2>
           <Table rows={trips.data} onRow={setMan} empty="Aucun départ programmé" cols={[{ key: 'departs_at', label: 'Départ', render: (r) => dateTime(r.departs_at) },

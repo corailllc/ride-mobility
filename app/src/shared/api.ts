@@ -49,6 +49,10 @@ export interface Api {
   verifyPayment?(paymentId: string): Promise<string>;
   /** fichier (image, vidéo) déposé dans un dossier public du stockage ; renvoie son adresse */
   uploadMedia?(file: File, bucket: string): Promise<string>;
+  /** pièce justificative déposée dans un dossier privé ; renvoie sa référence « dossier/chemin » */
+  uploadPrivate?(file: File, bucket: string): Promise<string>;
+  /** adresse temporaire (1 h) pour afficher une pièce privée */
+  fileUrl?(ref: string): Promise<string | null>;
   /** Mode démo : simule la réponse de Corail Pay */
   simulatePayment?(paymentId: string, success: boolean): Promise<void>;
   /** Appel d'une fonction serveur (Edge Function) */

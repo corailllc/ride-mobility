@@ -90,13 +90,14 @@ export async function createDemoApi(): Promise<Api> {
     async signOut() { setUid(null); },
     async demoUsers() {
       const rows = await service(`select u.id, u.email, p.full_name, p.role::text as role,
-        coalesce((select array_to_string(d.modes, ',') from drivers d where d.id = p.id), '') as modes
+        coalesce((select array_to_string(d.modes, ',') from drivers d where d.id = p.id), '') as modes,
+        exists (select 1 from fleet_owners o where o.id = p.id) as owner, exists (select 1 from driver_applications x where x.user_id = p.id and x.status <> 'approved') as applicant
         from auth.users u join profiles p on p.id = u.id order by p.role, u.email`);
       const label: Record<string, string> = {
         super_admin: 'Super admin Corail', company_admin: 'Admin compagnie', dispatcher: 'Régulateur',
         driver: 'Chauffeur', passenger: 'Voyageur',
       };
-      return rows.map((r) => ({ ...r, label: label[r.role] + (r.modes ? ' · ' + r.modes : '') })) as DemoUser[];
+      return rows.map((r: any) => ({ ...r, label: r.owner && r.role === 'passenger' ? 'Propriétaire de flotte' : r.applicant ? 'Candidat chauffeur' : label[r.role] + (r.modes ? ' · ' + r.modes : '') })) as DemoUser[];
     },
     async signInAs(id) { setUid(id); },
     async resetPassword() { /* démo : pas d'e-mail envoyé */ },
@@ -144,7 +145,8 @@ export async function createDemoApi(): Promise<Api> {
       const keys = Object.keys(args);
       const sql = `select * from ${ident(fn)}(${keys.map((k, i) => `${ident(k)} => $${i + 1}`).join(', ')})`;
       const rows = await run(sql, keys.map((k) => args[k]));
-      changed();
+      // une fonction qui ne fait que lire ne déclenche pas le rafraîchissement des écrans
+      if (!/^(demand_zones|quote_fare|taxi_quote|plan_journey|trip_seats|city_currency|payment_ticket|device_playlist|stop_playlist|search_trips|list_operators|vehicle_revenue|my_vehicle_drivers|avi_board|next_departures|kiosk_status|company_kpis|find_routes|marketing_audience)$/.test(fn)) changed();
       if (opts.set) return rows as any;
       const r = rows[0];
       if (!r) return null as any;
@@ -191,6 +193,11 @@ export async function createDemoApi(): Promise<Api> {
       if (file.size > 2e6) throw new Error('Mode démo : fichier de 2 Mo au plus');
       return await new Promise<string>((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ko(new Error('Lecture impossible')); r.readAsDataURL(file); });
     },
+    async uploadPrivate(file) {
+      if (file.size > 2e6) throw new Error('Mode démo : fichier de 2 Mo au plus');
+      return await new Promise<string>((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ko(new Error('Lecture impossible')); r.readAsDataURL(file); });
+    },
+    async fileUrl(ref) { return ref && ref.startsWith('data:') ? ref : null; },
     async invoke(fn) { throw new Error(`Mode démo : la fonction serveur « ${fn} » n’est disponible qu’en production`); },
     async simulatePayment(id, success) {
       await service(`select confirm_payment($1, $2, $3)`, [id, 'CP-DEMO-' + Date.now().toString(36).toUpperCase(), success]);

@@ -17,6 +17,7 @@ export default defineConfig({
         'super-console': resolve(__dirname, 'super-console/index.html'),
         console: resolve(__dirname, 'console/index.html'),
         driver: resolve(__dirname, 'driver/index.html'),
+        owner: resolve(__dirname, 'owner/index.html'),
         passenger: resolve(__dirname, 'passenger/index.html'),
         kiosk: resolve(__dirname, 'kiosk/index.html'),
         tablet: resolve(__dirname, 'tablet/index.html'),

@@ -7,8 +7,9 @@ import {
 } from '../shared/ui';
 import { MapView } from '../shared/map';
 import { StopsPage, RouteEditor, NetworkMap, STATUS, MODE_OPTS, fareFields, fareCols, passFields, passCols } from '../shared/network';
+import { OwnerVehicles, Applications, Insurance, DriverRisk } from './compliance';
 import { useCompany, pickCompany, livePoints, OpsRoom, Devices, Partners, Intercity, Stations, Ads, Billing, Accounting, Marketing } from './modules';
-import { MODES, MODE_LABEL, ENERGY_LABEL, STATUS_LABEL, ROLE_LABEL, money, dateTime, time, today, PURPOSE_LABEL } from '../shared/labels';
+import { MODES, MODE_LABEL, ENERGY_LABEL, STATUS_LABEL, ROLE_LABEL, money, dateTime, time, today, PURPOSE_LABEL, fmtDate } from '../shared/labels';
 
 const NAV: NavItem[] = [
   { id: 'tableau', label: 'Tableau de bord', icon: '◉' },
@@ -17,6 +18,8 @@ const NAV: NavItem[] = [
   { id: 'flotte', label: 'Flotte', icon: '🚌', group: 'Exploitation' },
   { id: 'chauffeurs', label: 'Chauffeurs', icon: '🧑‍✈️', group: 'Exploitation' },
   { id: 'paie', label: 'Paie des chauffeurs', icon: '💸', group: 'Exploitation' },
+  { id: 'assurances', label: 'Assurances et sinistres', icon: '🛡', group: 'Exploitation' },
+  { id: 'risque', label: 'Risque chauffeurs', icon: '⚠', group: 'Exploitation' },
   { id: 'equipe', label: 'Équipe', icon: '👥', group: 'Exploitation' },
   { id: 'equipements', label: 'Équipements', icon: '📟', group: 'Exploitation' },
   { id: 'partenaires', label: 'Partenaires et bornes', icon: '🏨', group: 'Exploitation' },
@@ -41,7 +44,7 @@ function App() {
     tableau: Dashboard, dispatching: Dispatching, flotte: Fleet, chauffeurs: Drivers, paie: DriverPay, equipe: Team, villes: Cities,
     lignes: Lines, arrets: Stops, tarifs: Fares, abonnements: Passes, recettes: Revenue,
     equipements: Devices, partenaires: Partners, stations: Stations, 'grandes-lignes': Intercity, regie: Ads,
-    marketing: Marketing, facturation: Billing, comptabilite: Accounting,
+    marketing: Marketing, facturation: Billing, comptabilite: Accounting, assurances: Insurance, risque: DriverRisk,
   };
   const { cid, isSuper, companies } = useCompany();
   if (!cid) return <div className="muted pad">Chargement…</div>;
@@ -148,18 +151,20 @@ function Dispatching() {
 
 function Fleet() {
   const { cid, cities } = useCompany();
-  return <Resource title="Flotte" intro="Bus, taxis, navettes et rames de la compagnie. Le niveau de batterie et la position sont remontés par l’app chauffeur."
+  return <section className="page"><OwnerVehicles /><Resource title="Flotte" intro="Bus, taxis, navettes et rames de la compagnie. Le niveau de batterie et la position sont remontés par l’app chauffeur."
     view="vehicles" table="vehicles" filter={{ company_id: cid }} order="fleet_number" defaults={{ company_id: cid, status: 'available', energy: 'electric' }}
     cols={[{ key: 'fleet_number', label: 'N° de parc' }, { key: 'mode', label: 'Mode', render: (r) => MODE_LABEL[r.mode] },
       { key: 'model', label: 'Modèle' }, { key: 'energy', label: 'Énergie', render: (r) => ENERGY_LABEL[r.energy] },
       { key: 'capacity', label: 'Places' }, { key: 'battery_pct', label: 'Batterie', render: (r) => r.battery_pct != null ? r.battery_pct + ' %' : '—' },
       { key: 'last_seen_at', label: 'Dernière position', render: (r) => dateTime(r.last_seen_at) },
-      { key: 'status', label: 'Statut', render: (r) => <Badge v={r.status} /> }]}
+      { key: 'owner_id', label: 'Propriété', render: (r) => r.owner_id ? 'Propriétaire' : 'Compagnie' },
+      { key: 'status', label: 'Statut', render: (r) => r.approval === 'approved' ? <Badge v={r.status} /> : <span className={'po po-' + r.approval}>{r.approval === 'pending' ? 'À valider' : 'Refusé'}</span> }]}
     fields={[{ key: 'fleet_number', label: 'N° de parc', required: true }, { key: 'mode', label: 'Mode', type: 'select', options: MODE_OPTS, required: true },
       { key: 'city_id', label: 'Ville', type: 'select', options: opts(cities) }, { key: 'plate', label: 'Immatriculation' },
       { key: 'model', label: 'Modèle' }, { key: 'energy', label: 'Énergie', type: 'select', options: enumOpts(ENERGY_LABEL) },
       { key: 'capacity', label: 'Places', type: 'number' }, { key: 'battery_pct', label: 'Batterie (%)', type: 'number' },
-      { key: 'status', label: 'Statut', type: 'select', options: enumOpts(STATUS_LABEL, ['available', 'in_service', 'maintenance', 'out_of_service']) }]} />;
+      { key: 'inspection_expiry', label: 'Fin du contrôle technique', type: 'date' },
+      { key: 'status', label: 'Statut', type: 'select', options: enumOpts(STATUS_LABEL, ['available', 'in_service', 'maintenance', 'out_of_service']) }]} /></section>;
 }
 
 const FREQ_L: Record<string, string> = { per_ride: 'À la course', weekly: 'Hebdomadaire', monthly: 'Mensuelle' };
@@ -214,6 +219,8 @@ function Drivers() {
   const act = useAction();
   const { cid, isAdmin } = useCompany();
   const d = useQuery((a) => a.select('v_drivers', { eq: { company_id: cid }, order: 'full_name' }), [cid], ['drivers']);
+  const risk = useQuery((a) => a.select('v_driver_risk', { eq: { company_id: cid } }), [cid], ['drivers', 'accidents']).data ?? [];
+  const rk = (id: string) => risk.find((x: any) => x.driver_id === id) as any;
   const [edit, setEdit] = useState<any | null>(null);
   const F = [
     { key: 'full_name', label: 'Nom complet', required: true, readOnly: !!edit?.id },
@@ -235,8 +242,11 @@ function Drivers() {
         {isAdmin && <button className="btn primary" onClick={() => setEdit({ modes: ['bus'], status: 'active' })}>+ Ajouter un chauffeur</button>}</header>
       <Table rows={d.data} onRow={isAdmin ? setEdit : undefined} cols={[{ key: 'call_sign', label: 'Indicatif', render: (r) => <b>{r.call_sign}</b> }, { key: 'full_name', label: 'Nom' }, { key: 'phone', label: 'Téléphone' },
         { key: 'modes', label: 'Métier', render: (r) => (r.modes ?? []).map((m: string) => MODE_LABEL[m]).join(', ') },
-        { key: 'license_no', label: 'Permis' }, { key: 'license_expiry', label: 'Expire le' },
+        { key: 'license_no', label: 'Permis' }, { key: 'license_expiry', label: 'Expire le', render: (r) => fmtDate(r.license_expiry) },
+        { key: 'rating', label: 'Note', render: (r) => rk(r.id)?.stars ? '★ ' + rk(r.id).stars : '—' },
+        { key: 'risk', label: 'Risque', render: (r) => rk(r.id) ? <span className={'grade grade-' + rk(r.id).risk_grade} title={rk(r.id).risk_score + ' / 100'}>{rk(r.id).risk_grade}</span> : '—' },
         { key: 'status', label: 'Statut', render: (r) => <Badge v={r.status} /> }]} />
+      <Applications />
       {edit && <Modal title={edit.id ? edit.full_name : 'Nouveau chauffeur'} onClose={() => setEdit(null)} wide><Form fields={F} initial={edit} onSubmit={save} /></Modal>}
     </section>
   );
