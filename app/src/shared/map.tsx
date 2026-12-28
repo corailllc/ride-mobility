@@ -33,10 +33,11 @@ export interface MapPoint {
 }
 
 /** Carte OpenStreetMap avec lignes et points. onPick : clic sur la carte. */
-export function MapView({ center, zoom = 14, lines = [], points = [], onPick, onPoint, height = 360, fit, fitKey, fitTo }: {
+export function MapView({ center, zoom = 14, lines = [], points = [], onPick, onPoint, height = 360, fit, fitKey, fitTo, fitPadTop = 28 }: {
   center: [number, number]; zoom?: number; lines?: MapLine[]; points?: MapPoint[];
   onPick?: (lat: number, lng: number) => void; onPoint?: (id: string) => void; height?: number | string; fit?: boolean;
   /** recadrer quand cette valeur change (ex. itinéraire choisi) */ fitKey?: string;
+  /** marge haute du recadrage, pour une barre posée sur la carte */ fitPadTop?: number;
   /** points sur lesquels cadrer (sinon tout) */ fitTo?: [number, number][];
 }) {
   const [roads, setRoads] = useState<Record<string, [number, number][]>>({});
@@ -95,7 +96,7 @@ export function MapView({ center, zoom = 14, lines = [], points = [], onPick, on
     }
     if (fit && fitted.current !== (fitKey ?? true)) {
       const all: [number, number][] = fitTo?.length ? fitTo : [...lines.flatMap((l) => l.points), ...points.map((p) => [p.lat, p.lng] as [number, number])];
-      if (all.length > 1) { map.current.fitBounds(L.latLngBounds(all), { padding: [28, 28], animate: false, maxZoom: 16 }); fitted.current = (fitKey ?? true) as any; }
+      if (all.length > 1) { map.current.fitBounds(L.latLngBounds(all), { paddingTopLeft: [28, fitPadTop], paddingBottomRight: [28, 28], animate: false, maxZoom: 16 }); fitted.current = (fitKey ?? true) as any; }
     }
   }, [JSON.stringify(lines), JSON.stringify(points), JSON.stringify(roads), fitKey]);
 

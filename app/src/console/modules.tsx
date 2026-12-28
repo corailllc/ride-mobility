@@ -72,7 +72,7 @@ export function OpsRoom() {
         <div className="kpi"><b>{k?.validations ?? '…'}</b><small>Validations</small></div>
         <div className="kpi"><b>{money(k?.revenue)}</b><small>Recettes du jour</small></div>
         <span style={{ flex: 1 }} />
-        <b style={{ fontSize: 22, fontVariantNumeric: 'tabular-nums' }}>{clock.toLocaleTimeString('fr-FR')}</b>
+        <b className="ops-clock">{clock.toLocaleTimeString('fr-FR')}</b>
         <button className="btn sm" onClick={full}>Plein écran</button>
         <a className="btn sm" href="#/tableau">Quitter</a>
       </header>
@@ -82,7 +82,7 @@ export function OpsRoom() {
           {[...lines].sort((a, b) => String(a.code).localeCompare(String(b.code), 'fr', { numeric: true })).map((l) => (
             <button key={l.id} className={line?.id === l.id ? 'on' : ''} style={{ ['--c' as any]: l.color }} onClick={() => pickLine(l.id)} title={l.name}>{l.code}</button>))}
         </div>}
-        {c && <MapView key={c.id + (line?.id ?? '')} center={[c.lat, c.lng]} zoom={13} height="100%" fit fitKey={line?.id ?? 'all'}
+        {c && <MapView key={c.id + (line?.id ?? '')} center={[c.lat, c.lng]} zoom={13} height="100%" fit fitKey={line?.id ?? 'all'} fitPadTop={64}
           fitTo={line ? lstops.map((s) => [s.lat, s.lng] as [number, number]) : undefined}
           lines={(line ? [line] : lines).map((l) => ({ id: l.id, color: l.color, weight: line ? 8 : undefined, label: 'Ligne ' + l.code, points: ls.filter((s) => s.line_id === l.id).map((s) => [s.lat, s.lng] as [number, number]) }))}
           points={line
