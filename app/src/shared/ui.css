@@ -224,3 +224,4 @@ tr.click:hover td { background: #f6faf6; }
 .grade { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 8px; font-weight: 900; color: #fff; }
 .grade-A { background: #2f7d3a; } .grade-B { background: #6f9a2a; } .grade-C { background: #c9821a; } .grade-D { background: #c0392b; }
 .lvl-critical { color: #c0392b; font-weight: 700; } .lvl-warning { color: #b7791f; font-weight: 700; }
+.card > .row-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; } .card > .row-h h2 { margin: 0; }

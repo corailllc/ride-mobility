@@ -105,7 +105,7 @@ export function OpsRoom() {
           {!waiting.length && !active.length && <small>Aucune course en cours</small>}
         </div>
         <div className="ops-card"><h2>Info trafic</h2>
-          {dis.filter((d) => !d.ends_at || new Date(d.ends_at) > new Date()).map((d) => <div className="ops-row" key={d.id}><span>{d.title}</span><Badge v={d.severity} /></div>)}
+          {dis.filter((d) => (!d.ends_at || new Date(d.ends_at) > new Date()) && (!c || !d.city_id || d.city_id === c.id)).map((d) => <div className="ops-row" key={d.id}><span>{d.title}</span><Badge v={d.severity} /></div>)}
           {!dis.length && <small>Aucune perturbation</small>}
         </div>
         <div className="ops-card"><h2>Équipements hors ligne</h2>

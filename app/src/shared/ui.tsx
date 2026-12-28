@@ -195,7 +195,11 @@ function qcSet(k: string, d: any) {
 export function useQuery<T = Row[]>(fn: (api: Api) => Promise<T>, deps: any[] = [], watch?: string[]) {
   const { api, uid } = useApp();
   const key = api.mode + '|' + (uid ?? '') + '|' + fn.toString().replace(/\s+/g, ' ') + '|' + JSON.stringify(deps);
-  const [data, setData] = useState<T | null>(() => qcGet(key) ?? null);
+  // la donnée est rangée avec la requête qui l'a produite : quand les paramètres changent (autre ville, autre compagnie),
+  // l'écran ne montre jamais, même un instant, le résultat de la requête précédente
+  const [slot, setSlot] = useState<{ k: string; d: T | null }>(() => ({ k: key, d: qcGet(key) ?? null }));
+  const data: T | null = slot.k === key ? slot.d : (qcGet(key) ?? null);
+  const setData = useCallback((d: T | null, k: string) => setSlot({ k, d }), []);
   const [error, setError] = useState<string | null>(null);
   const fnRef = useRef(fn); fnRef.current = fn;
   const keyRef = useRef(key); keyRef.current = key;
@@ -204,10 +208,10 @@ export function useQuery<T = Row[]>(fn: (api: Api) => Promise<T>, deps: any[] = 
     const k = keyRef.current;
     let p = share === true ? INFLIGHT.get(k) : undefined;
     if (!p) { const q: Promise<any> = fnRef.current(api).finally(() => { if (INFLIGHT.get(k) === q) INFLIGHT.delete(k); }); p = q; INFLIGHT.set(k, q); }
-    p.then((d) => { qcSet(k, d); if (keyRef.current === k) { setData(d); setError(null); } })
+    p.then((d) => { qcSet(k, d); if (keyRef.current === k) { setData(d, k); setError(null); } })
      .catch((e) => { console.error('Requête :', e.message); if (keyRef.current === k) setError(e.message); });
   }, [api]);
-  useEffect(() => { const c = qcGet(key); setData(c !== undefined ? c : null); reload(true); }, [reload, key]);
+  useEffect(() => { const c = qcGet(key); setData(c !== undefined ? c : null, key); reload(true); }, [reload, key]);
   // mises à jour en direct regroupées : au plus un rafraîchissement toutes les 3 s
   useEffect(() => {
     if (!watch) return undefined;

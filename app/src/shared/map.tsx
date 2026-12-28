@@ -94,9 +94,13 @@ export function MapView({ center, zoom = 14, lines = [], points = [], onPick, on
       if (p.label) mk.bindTooltip(p.label, { direction: 'top' });
       if (onPoint) mk.on('click', () => onPoint(p.id));
     }
-    if (fit && fitted.current !== (fitKey ?? true)) {
+    // recadrage : une fois par fitKey, et de nouveau si le réseau tracé change d'emprise (lignes arrivées après coup,
+    // autre ville) ; les véhicules qui bougent ne recadrent jamais la carte pendant qu'on la regarde
+    const linePts = fitTo?.length ? fitTo : lines.flatMap((l) => l.points);
+    const sig = (fitKey ?? '') + '|' + (linePts.length ? [Math.min(...linePts.map((q) => q[0])), Math.max(...linePts.map((q) => q[0])), Math.min(...linePts.map((q) => q[1])), Math.max(...linePts.map((q) => q[1]))].map((x) => x.toFixed(2)).join(',') : '-');
+    if (fit && fitted.current !== sig) {
       const all: [number, number][] = fitTo?.length ? fitTo : [...lines.flatMap((l) => l.points), ...points.map((p) => [p.lat, p.lng] as [number, number])];
-      if (all.length > 1) { map.current.fitBounds(L.latLngBounds(all), { paddingTopLeft: [28, fitPadTop], paddingBottomRight: [28, 28], animate: false, maxZoom: 16 }); fitted.current = (fitKey ?? true) as any; }
+      if (all.length > 1) { map.current.fitBounds(L.latLngBounds(all), { paddingTopLeft: [28, fitPadTop], paddingBottomRight: [28, 28], animate: false, maxZoom: 16 }); fitted.current = sig as any; }
     }
   }, [JSON.stringify(lines), JSON.stringify(points), JSON.stringify(roads), fitKey]);
 

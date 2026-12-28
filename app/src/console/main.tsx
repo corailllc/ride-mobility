@@ -67,10 +67,11 @@ function Dashboard() {
   const lines = useQuery((a) => a.select('v_lines', { eq: { company_id: cid } }), [cid], ['lines']).data;
   const ls = useQuery((a) => a.select('v_line_stops', { order: 'seq' }), [], ['line_stops']).data;
   const asg = useQuery((a) => a.select('v_assignments', { eq: { company_id: cid, status: 'in_progress' } }), [cid], ['assignments']).data;
-  const c = cities?.[0];
-  const mapLines = (lines ?? []).map((l) => ({ id: l.id, color: l.color, label: 'Ligne ' + l.code,
+  const [city, setCity] = useState('');
+  const c = cities?.find((x) => x.id === city) ?? cities?.[0];
+  const mapLines = (lines ?? []).filter((l) => !c || l.city_id === c.id).map((l) => ({ id: l.id, color: l.color, label: 'Ligne ' + l.code,
     points: (ls ?? []).filter((s) => s.line_id === l.id).map((s) => [s.lat, s.lng] as [number, number]) }));
-  const live = livePoints(veh ?? []);
+  const live = livePoints((veh ?? []).filter((v) => !c || !v.city_id || v.city_id === c.id));
   return (
     <section className="page">
       <header className="page-head"><div><h1>Tableau de bord</h1><p className="muted">Aujourd’hui, en temps réel.</p></div></header>
@@ -82,8 +83,10 @@ function Dashboard() {
         <Stat label="Courses en attente" value={k?.rides_waiting ?? '…'} />
       </div>
       <div className="grid2">
-        <div className="card"><h2>Carte du réseau</h2>
-          {c ? <MapView center={[c.lat, c.lng]} zoom={13} lines={mapLines} points={live} height={380} fit /> : <p className="muted">Aucune ville exploitée.</p>}
+        <div className="card"><div className="row-h"><h2>Carte du réseau</h2>
+          {(cities?.length ?? 0) > 1 && <select value={c?.id ?? ''} onChange={(e) => setCity(e.target.value)} style={{ width: 'auto' }} aria-label="Ville affichée">
+            {cities!.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</div>
+          {c ? <MapView key={c.id} center={[c.lat, c.lng]} zoom={13} lines={mapLines} points={live} height={380} fit /> : <p className="muted">Aucune ville exploitée.</p>}
         </div>
         <div className="card"><h2>En service</h2>
           <Table rows={asg} empty="Aucun service en cours" cols={[
